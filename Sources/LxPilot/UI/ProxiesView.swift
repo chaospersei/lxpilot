@@ -2,7 +2,7 @@ import SwiftUI
 import LxPilotCore
 
 struct ProxiesView: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
     @State private var collapsed: Set<String> = []
 
     var body: some View {
@@ -42,7 +42,7 @@ struct ProxiesView: View {
 }
 
 struct GroupSection: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
     let group: ProxyGroup
     @Binding var collapsed: Set<String>
 
@@ -107,7 +107,7 @@ struct GroupSection: View {
 }
 
 struct ProxyCard: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
     let name: String
     let selected: Bool
     let enabled: Bool

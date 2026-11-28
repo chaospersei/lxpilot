@@ -5,7 +5,7 @@ import LxPilotCore
 /// Per-application forced routing: every process of the chosen app goes through the proxy or directly,
 /// ahead of the profile's rules and of the Global/Direct mode.
 struct AppsView: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
 
     private let columns = [GridItem(.adaptive(minimum: 320), spacing: 14, alignment: .top)]
 
@@ -44,7 +44,7 @@ struct AppsView: View {
 }
 
 struct AddAppMenu: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
 
     var body: some View {
         // The candidate list is rebuilt each time the menu opens: it is a computed property of the state.
@@ -79,7 +79,7 @@ struct AddAppMenu: View {
 }
 
 struct AppRuleCard: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
     let rule: AppRule
 
     var body: some View {

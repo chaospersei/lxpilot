@@ -41,9 +41,12 @@ extension AppDelegate {
             if state.currentProfile == nil { await state.selectProfile(profile) }
             try? config.write(to: profile.fileURL, atomically: true, encoding: .utf8)
 
-            var failures = 0
+            // A reference type: a captured local `var` counted in a nested function was taken by the
+            // compiler for a constant, and the summary below for unreachable.
+            final class Tally { var failures = 0 }
+            let tally = Tally()
             @MainActor func check(_ what: String, _ ok: Bool, _ detail: String = "") {
-                if !ok { failures += 1 }
+                if !ok { tally.failures += 1 }
                 log("\(ok ? "ok  " : "FAIL") \(what)\(detail.isEmpty ? "" : " — " + detail)")
             }
             @MainActor func coreStarts() -> Int {
@@ -53,6 +56,36 @@ extension AppDelegate {
             @MainActor func activeText() -> String {
                 state.activeConfig.flatMap { try? ConfigBuilder.serialize($0) }.map { String(decoding: $0, as: UTF8.self) } ?? ""
             }
+            // What the views rely on since the move to Observation: a reader of the settings is not
+            // woken by the per-second numbers, a reader of the numbers is.
+            final class Flag: @unchecked Sendable { var raised = false }
+            let settingsReader = Flag(), speedReader = Flag()
+            withObservationTracking { _ = state.settings.routing } onChange: { settingsReader.raised = true }
+            withObservationTracking { _ = state.live.upSpeed } onChange: { speedReader.raised = true }
+            state.live.upSpeed += 1
+            state.live.connections = []
+            state.delays = ["x": 1]
+            check("traffic does not wake a reader of the settings", !settingsReader.raised && speedReader.raised)
+            state.settings.routing.replaceProfileRules.toggle()
+            state.settings.routing.replaceProfileRules.toggle()
+            check("a settings change does", settingsReader.raised)
+
+            // The status item draws from the same observation: speed shown — it follows the numbers;
+            // icon only — the numbers do not concern it.
+            state.settings.menuBarStyle = .speed
+            try? await Task.sleep(nanoseconds: 200_000_000)
+            let speedImage = statusItem?.drawnImage
+            state.live.downSpeed = 5_000_000
+            try? await Task.sleep(nanoseconds: 200_000_000)
+            check("status item redraws when the speed it shows changes", statusItem?.drawnImage != speedImage)
+            state.settings.menuBarStyle = .icon
+            try? await Task.sleep(nanoseconds: 200_000_000)
+            let iconImage = statusItem?.drawnImage
+            state.live.downSpeed = 9_000_000
+            try? await Task.sleep(nanoseconds: 200_000_000)
+            check("icon-only status item ignores the traffic", statusItem?.drawnImage == iconImage && iconImage != speedImage)
+            state.live.reset()
+
             let before = coreStarts()
 
             await state.start()
@@ -103,8 +136,9 @@ extension AppDelegate {
             await state.toggle()
             check("toggle stops", state.coreState == .stopped)
 
-            log(failures == 0 ? "ALL PASSED" : "\(failures) FAILED")
-            await finish(failures == 0 ? 0 : 1)
+            if ProcessInfo.processInfo.environment["LXPILOT_SELFTEST_EXPECT_FAILURE"] == "1" { check("a failed check is counted", false) }
+            log(tally.failures == 0 ? "ALL PASSED" : "\(tally.failures) FAILED")
+            await finish(tally.failures == 0 ? 0 : 1)
         }
     }
 
@@ -184,9 +218,9 @@ extension AppDelegate {
                     if running, ![Page.dashboard, .proxies, .connections, .logs].contains(page) { continue }
                     state.page = page
                     let content = pageView(page)
-                        .environmentObject(state)
-                        .environmentObject(state.live)
-                        .environmentObject(state.logStore)
+                        .environment(state)
+                        .environment(state.live)
+                        .environment(state.logStore)
                         .tint(state.accent)
                         .frame(width: size.width, height: size.height)
                         .background(Color(nsColor: .windowBackgroundColor))
@@ -279,7 +313,7 @@ extension AppDelegate {
                 .padding(20)
                 .frame(width: 720)
                 .background(Color(nsColor: .windowBackgroundColor))
-                .environmentObject(state)
+                .environment(state)
                 let hosting = NSHostingController(rootView: samples)
                 let sampleWindow = NSWindow(contentViewController: hosting)
                 sampleWindow.isReleasedWhenClosed = false

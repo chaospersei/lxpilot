@@ -4,8 +4,8 @@ import LxPilotCore
 
 /// What the status item shows on hover: the last five minutes of traffic and the node in use.
 struct StatusPopoverView: View {
-    @EnvironmentObject var state: AppState
-    @EnvironmentObject var live: LiveStats
+    @Environment(AppState.self) private var state
+    @Environment(LiveStats.self) private var live
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -202,7 +202,7 @@ struct StatusPopoverView: View {
                 Text("Через прокси · \(proxiedConnections.count) из \(live.connectionCount)")
                     .font(.system(size: 12, weight: .semibold))
                 Spacer()
-                Picker("", selection: $state.settings.popoverSort) {
+                Picker("", selection: Bindable(state).settings.popoverSort) {
                     ForEach(PopoverSort.allCases) { Text($0.title).tag($0) }
                 }
                 .labelsHidden()

@@ -3,7 +3,7 @@ import LxPilotCore
 
 /// Wi-Fi rules: joining a listed network switches the VPN on or off.
 struct NetworksView: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
     @State private var manualEntry = false
     @State private var manualName = ""
 
@@ -80,7 +80,7 @@ struct NetworksView: View {
 }
 
 struct AddNetworkMenu: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
     @Binding var manualEntry: Bool
 
     var body: some View {
@@ -118,7 +118,7 @@ struct AddNetworkMenu: View {
 
 /// How the rules act: stop and start the core, or keep it running and switch its routes.
 struct WiFiModeCard: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
@@ -154,7 +154,7 @@ struct WiFiModeCard: View {
 
 /// Which network the Mac is on now, what its rule says, and what a rule did last.
 struct CurrentNetworkCard: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
     @State private var refreshing = false
 
     var body: some View {
@@ -216,7 +216,7 @@ struct CurrentNetworkCard: View {
 
 /// The default: what joining a Wi-Fi network without a rule of its own does.
 struct DefaultNetworkCard: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
@@ -250,7 +250,7 @@ struct DefaultNetworkCard: View {
 }
 
 struct WiFiRuleCard: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
     let rule: WiFiRule
 
     var body: some View {

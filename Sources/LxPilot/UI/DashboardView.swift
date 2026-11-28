@@ -3,7 +3,7 @@ import Charts
 import LxPilotCore
 
 struct DashboardView: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
     private let columns = [GridItem(.adaptive(minimum: 250), spacing: 14, alignment: .top)]
 
     var body: some View {
@@ -58,8 +58,8 @@ struct FailureBanner: View {
 }
 
 struct SpeedCard: View {
-    @EnvironmentObject var state: AppState
-    @EnvironmentObject var live: LiveStats
+    @Environment(AppState.self) private var state
+    @Environment(LiveStats.self) private var live
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -110,7 +110,7 @@ struct SpeedCard: View {
 
 /// Status lamp, node, protocol, exit IP and a timed HTTPS request through the proxy.
 struct CurrentProxyCard: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
 
     var body: some View {
         let node = state.currentNode ?? state.plannedNode
@@ -201,7 +201,7 @@ struct CurrentProxyCard: View {
 }
 
 struct ModeCard: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
 
     private var modes: [String] {
         state.modeList.isEmpty ? ["Rule", "Global", "Direct"] : state.modeList
@@ -238,7 +238,7 @@ struct ModeCard: View {
 }
 
 struct TrafficCard: View {
-    @EnvironmentObject var live: LiveStats
+    @Environment(LiveStats.self) private var live
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -263,7 +263,7 @@ struct TrafficCard: View {
 }
 
 struct TunCard: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -289,7 +289,7 @@ struct TunCard: View {
 }
 
 struct SystemProxyCard: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -315,7 +315,7 @@ struct SystemProxyCard: View {
 }
 
 struct NetworkCard: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
     @State private var localIP = localIPv4() ?? "—"
 
     var body: some View {
@@ -367,8 +367,8 @@ struct NetworkCard: View {
 }
 
 struct CoreCard: View {
-    @EnvironmentObject var state: AppState
-    @EnvironmentObject var live: LiveStats
+    @Environment(AppState.self) private var state
+    @Environment(LiveStats.self) private var live
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {

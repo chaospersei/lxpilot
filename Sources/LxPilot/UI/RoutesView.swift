@@ -9,7 +9,7 @@ enum RoutesSelection: Hashable {
 }
 
 struct RoutesView: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
     @State private var selection: RoutesSelection?
 
     private var routing: Binding<RoutingConfig> {
@@ -95,7 +95,7 @@ struct RoutesView: View {
 }
 
 struct ScenarioTile: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
     let scenario: RouteScenario
     let selected: Bool
 
@@ -137,7 +137,7 @@ struct ScenarioTile: View {
 }
 
 struct ScenarioEditor: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
     @Binding var scenario: RouteScenario
     let onDelete: () -> Void
 
@@ -226,7 +226,7 @@ struct NameField: View {
 }
 
 struct RuleRow: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
     @Binding var rule: RouteRule
     let onDelete: () -> Void
 
@@ -261,7 +261,7 @@ struct RuleRow: View {
 
 /// Rule-set tags come from a fixed list (profile + editor sources), so this is a multi-select menu.
 struct RuleSetField: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
     @Binding var values: [String]
 
     var body: some View {
@@ -297,7 +297,7 @@ struct RuleSetField: View {
 }
 
 struct TargetPicker: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
     @Binding var target: RouteTarget
     let allowBlock: Bool
 
@@ -321,7 +321,7 @@ struct TargetPicker: View {
 
 /// Remote rule-sets the editor can reference beyond the profile's own.
 struct RuleSetsCard: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
     @Binding var ruleSets: [RuleSetSource]
     @State private var tag = ""
     @State private var url = ""
@@ -378,7 +378,7 @@ struct RuleSetsCard: View {
 
 /// Addresses the TUN interface does not capture at all.
 struct TunExclusionsCard: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
     @Binding var exclude: TunExclusions
     @State private var rejected: [String] = []
 
@@ -434,7 +434,7 @@ struct TunExclusionsCard: View {
 // MARK: - Profile rules
 
 struct ProfileTile: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
     let selected: Bool
 
     var body: some View {
@@ -465,7 +465,7 @@ struct ProfileTile: View {
 /// Read-only view of the profile's `route.rules` with the point where the editor's block is
 /// inserted, plus import into the editor.
 struct ProfileRulesView: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
     private var rules: [ProfileRule] { state.profileSnapshot.rules }
     private var insertAt: Int { state.profileSnapshot.insertionIndex }
     private var final: String? { state.profileSnapshot.finalTag }
@@ -541,7 +541,7 @@ struct ProfileRulesView: View {
 }
 
 struct InsertionMarker: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
 
     var body: some View {
         HStack(spacing: 8) {
@@ -557,7 +557,7 @@ struct InsertionMarker: View {
 }
 
 struct ProfileRuleRow: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
     let rule: ProfileRule
     let replaced: Bool
 

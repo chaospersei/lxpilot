@@ -5,7 +5,7 @@ import LxPilotCore
 // button float as glass, cards are quieter material surfaces so glass is not stacked on glass)
 
 struct CardStyle: ViewModifier {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
     var selected = false
     var padding: CGFloat = 16
 
@@ -27,7 +27,7 @@ extension View {
 }
 
 struct CardTitle: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
     let icon: String
     let title: String
 
@@ -110,7 +110,7 @@ struct WindowMaterial: NSViewRepresentable {
 /// Errors and confirmations float over the top of the page instead of stopping the app with a
 /// modal alert. An error stays until closed; it may have appeared while the window was hidden.
 struct NoticeBanner: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
     let notice: Notice
 
     var body: some View {
@@ -152,7 +152,7 @@ struct NoticeBanner: View {
 // MARK: - Root
 
 struct RootView: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
 
     var body: some View {
         HStack(spacing: 0) {
@@ -210,7 +210,7 @@ struct RootView: View {
 }
 
 struct NavigationRail: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
 
     var body: some View {
         VStack(spacing: 4) {   // nine pages: 4 pt gaps and 50 pt buttons keep the rail inside the 600 pt minimum window
@@ -255,7 +255,7 @@ struct NavigationRail: View {
 }
 
 struct RailButton: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
     let page: Page
 
     var body: some View {
@@ -282,7 +282,7 @@ struct RailButton: View {
 
 /// The floating start/stop button with the running timer.
 struct StartButton: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
 
     var body: some View {
         Button {

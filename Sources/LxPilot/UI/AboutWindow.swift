@@ -27,7 +27,7 @@ enum AppInfo {
 }
 
 struct AboutView: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
 
     var body: some View {
         VStack(spacing: 0) {
@@ -114,7 +114,7 @@ enum AboutWindow {
 
     static func show() {
         if window == nil {
-            let hosting = NSHostingController(rootView: AboutView().environmentObject(AppState.shared))
+            let hosting = NSHostingController(rootView: AboutView().environment(AppState.shared))
             let panel = Panel(contentViewController: hosting)
             panel.styleMask = [.titled, .closable, .fullSizeContentView]
             panel.title = "О программе LxPilot"

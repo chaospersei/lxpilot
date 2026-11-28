@@ -5,15 +5,15 @@ import LxPilotCore
 @main
 struct LxPilotApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @StateObject private var state = AppState.shared
+    @State private var state = AppState.shared
 
     var body: some Scene {
         Window("LxPilot", id: "main") {
             RootView()
                 .background(MainWindowAccessor())
-                .environmentObject(state)
-                .environmentObject(state.live)
-                .environmentObject(state.logStore)
+                .environment(state)
+                .environment(state.live)
+                .environment(state.logStore)
                 .preferredColorScheme(state.settings.appearance.colorScheme)
                 .task { await state.bootstrap() }
         }

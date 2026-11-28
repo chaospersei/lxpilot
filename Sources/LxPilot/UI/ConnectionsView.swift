@@ -74,8 +74,8 @@ enum ConnectionFilter: String, CaseIterable, Identifiable {
 }
 
 struct ConnectionsView: View {
-    @EnvironmentObject var state: AppState
-    @EnvironmentObject var live: LiveStats
+    @Environment(AppState.self) private var state
+    @Environment(LiveStats.self) private var live
     @State private var query = ""
     @State private var filter: ConnectionFilter = .all
     @State private var selection: Set<String> = []
@@ -221,7 +221,7 @@ struct ConnectionsView: View {
         // Ideal widths add up to what the narrowest window has room for: the table does not shrink
         // a column below its ideal, it scrolls sideways instead. Wider windows stretch the text
         // columns evenly up to their caps, and the address takes the rest.
-        Table(rows, selection: slots(rows), sortOrder: $state.connectionSort) {
+        Table(rows, selection: slots(rows), sortOrder: Bindable(state).connectionSort) {
             TableColumn("Приложение", value: \ConnectionRow.appName) { (row: ConnectionRow) in
                 ProcessCell(row: row)
             }

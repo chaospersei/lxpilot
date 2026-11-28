@@ -4,7 +4,7 @@ import ServiceManagement
 import LxPilotCore
 
 struct ToolsView: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
 
     private let portFormat = IntegerFormatStyle<Int>().grouping(.never)
@@ -70,12 +70,12 @@ struct ToolsView: View {
                     .help("Показать папку ядра")
                 }
             }
-            Picker("Движок", selection: $state.settings.engine) {
+            Picker("Движок", selection: Bindable(state).settings.engine) {
                 ForEach(Engine.allCases) { engine in
                     Text(engine.title).tag(engine)
                 }
             }
-            Picker("Уровень логов", selection: $state.settings.logLevel) {
+            Picker("Уровень логов", selection: Bindable(state).settings.logLevel) {
                 ForEach(["debug", "info", "warn", "error"], id: \.self) { level in
                     Text(level).tag(level)
                 }
@@ -101,7 +101,7 @@ struct ToolsView: View {
                 get: { state.settings.useSystemService },
                 set: { value in Task { await state.setUseSystemService(value) } }))
                 .disabled(!state.settings.servicePaired || state.serviceBusy)
-            Toggle("Оставлять VPN при выходе из приложения", isOn: $state.settings.keepVPNOnQuit)
+            Toggle("Оставлять VPN при выходе из приложения", isOn: Bindable(state).settings.keepVPNOnQuit)
                 .disabled(!state.settings.useSystemService)
             HStack(spacing: 10) {
                 Button(state.serviceStatus.isInstalled ? "Переустановить службу…" : "Установить службу…") {
@@ -122,38 +122,38 @@ struct ToolsView: View {
 
     private var networkSection: some View {
         Section("Сеть") {
-            Toggle("Управлять входящими (mixed / TUN) автоматически", isOn: $state.settings.manageInbounds)
+            Toggle("Управлять входящими (mixed / TUN) автоматически", isOn: Bindable(state).settings.manageInbounds)
             Toggle("Добавлять селектор узлов, если в профиле нет групп", isOn: Binding(
                 get: { state.settings.autoSelector },
                 set: { value in Task { await state.setAutoSelector(value) } }))
             LabeledContent("Порт mixed-прокси") {
-                TextField("", value: $state.settings.mixedPort, format: portFormat)
+                TextField("", value: Bindable(state).settings.mixedPort, format: portFormat)
                     .frame(width: 90)
                     .multilineTextAlignment(.trailing)
             }
-            Toggle("Разрешить подключения из локальной сети", isOn: $state.settings.allowLAN)
-            Picker("Стек TUN", selection: $state.settings.tunStack) {
+            Toggle("Разрешить подключения из локальной сети", isOn: Bindable(state).settings.allowLAN)
+            Picker("Стек TUN", selection: Bindable(state).settings.tunStack) {
                 ForEach(["mixed", "system", "gvisor"], id: \.self) { stack in
                     Text(stack).tag(stack)
                 }
             }
             LabeledContent("Порт Clash API") {
-                TextField("", value: $state.settings.clashPort, format: portFormat)
+                TextField("", value: Bindable(state).settings.clashPort, format: portFormat)
                     .frame(width: 90)
                     .multilineTextAlignment(.trailing)
             }
             LabeledContent("Порт демона lxd") {
-                TextField("", value: $state.settings.lxdPort, format: portFormat)
+                TextField("", value: Bindable(state).settings.lxdPort, format: portFormat)
                     .frame(width: 90)
                     .multilineTextAlignment(.trailing)
             }
             LabeledContent("URL проверки задержки") {
-                TextField("", text: $state.settings.testURL)
+                TextField("", text: Bindable(state).settings.testURL)
                     .frame(width: 320)
             }
             LabeledContent("Исключения системного прокси") {
                 // Committed on Return or when focus leaves: every change of the settings is written to disk.
-                CommitField("", list: $state.settings.bypassDomains)
+                CommitField("", list: Bindable(state).settings.bypassDomains)
                     .frame(width: 320)
             }
             Text("Clash API и lxd слушают только 127.0.0.1 и закрыты случайными секретами. Если автоуправление входящими выключено, inbounds берутся из профиля как есть.")
@@ -164,23 +164,23 @@ struct ToolsView: View {
 
     private var appSection: some View {
         Section("Приложение") {
-            Toggle("Подключаться при запуске", isOn: $state.settings.autoConnect)
+            Toggle("Подключаться при запуске", isOn: Bindable(state).settings.autoConnect)
             Toggle("Запускать при входе в систему", isOn: Binding(
                 get: { launchAtLogin },
                 set: { value in setLaunchAtLogin(value) }))
-            Toggle("Поповер с графиком при наведении на значок", isOn: $state.settings.hoverPopover)
-            Toggle("Показывать в поповере топ-5 соединений", isOn: $state.settings.popoverConnections)
+            Toggle("Поповер с графиком при наведении на значок", isOn: Bindable(state).settings.hoverPopover)
+            Toggle("Показывать в поповере топ-5 соединений", isOn: Bindable(state).settings.popoverConnections)
                 .disabled(!state.settings.hoverPopover)
-            Picker("Сортировка соединений в поповере", selection: $state.settings.popoverSort) {
+            Picker("Сортировка соединений в поповере", selection: Bindable(state).settings.popoverSort) {
                 ForEach(PopoverSort.allCases) { Text($0.title).tag($0) }
             }
             .disabled(!state.settings.hoverPopover || !state.settings.popoverConnections)
-            Picker("Значок в строке меню", selection: $state.settings.menuBarStyle) {
+            Picker("Значок в строке меню", selection: Bindable(state).settings.menuBarStyle) {
                 ForEach(MenuBarStyle.allCases) { style in
                     Text(style.title).tag(style)
                 }
             }
-            Picker("Тема", selection: $state.settings.appearance) {
+            Picker("Тема", selection: Bindable(state).settings.appearance) {
                 ForEach(AppearanceMode.allCases) { mode in
                     Text(mode.title).tag(mode)
                 }

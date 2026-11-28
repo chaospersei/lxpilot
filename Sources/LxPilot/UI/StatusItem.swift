@@ -1,5 +1,4 @@
 import AppKit
-import Combine
 import SwiftUI
 import LxPilotCore
 
@@ -11,7 +10,6 @@ final class StatusItemController: NSResponder, NSMenuDelegate {
     private let item: NSStatusItem
     private let state: AppState
     private let statusMenu = NSMenu()
-    private var subscriptions: Set<AnyCancellable> = []
     private var symbolShown = ""
     private var lastToggle = Date.distantPast
     private var popover: NSPopover?
@@ -35,10 +33,19 @@ final class StatusItemController: NSResponder, NSMenuDelegate {
             button.addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
                                                   owner: self, userInfo: nil))
         }
-        // objectWillChange fires before the change; hopping through the main queue reads the new values.
-        state.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.render() }.store(in: &subscriptions)
-        state.live.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.render() }.store(in: &subscriptions)
-        render()
+        observe()
+    }
+
+    /// Draws now, and again when anything the drawing read has changed — and only then: with the
+    /// icon alone in the menu bar the per-second traffic numbers are not read, so they wake nobody.
+    /// Observation reports a change before it lands, hence the hop through the main queue; and it
+    /// reports once per registration, so every pass registers anew.
+    private func observe() {
+        withObservationTracking {
+            render()
+        } onChange: { [weak self] in
+            DispatchQueue.main.async { self?.observe() }
+        }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
@@ -110,8 +117,8 @@ final class StatusItemController: NSResponder, NSMenuDelegate {
     private func showPopover() {
         guard state.settings.hoverPopover, let button = item.button, popover?.isShown != true else { return }
         let content = StatusPopoverView()
-            .environmentObject(state)
-            .environmentObject(state.live)
+            .environment(state)
+            .environment(state.live)
             .onHover { [weak self] inside in self?.hover(popover: inside) }
         let popover = NSPopover()
         popover.behavior = .applicationDefined   // never steals focus, closes only on our say-so
@@ -136,6 +143,8 @@ final class StatusItemController: NSResponder, NSMenuDelegate {
     var blinking: Bool { blinkTimer != nil }
     var alarmShown: Bool { symbolShown.hasSuffix("+alarm") || (item.button?.image?.isTemplate == false && blinkOn) }
     var popoverShown: Bool { popover?.isShown ?? false }
+    /// Identity of the picture in the menu bar: changes when the status item has redrawn itself.
+    var drawnImage: ObjectIdentifier? { item.button?.image.map(ObjectIdentifier.init) }
     var hoverState: String { "button=\(overButton) popover=\(overPopover) mouse=\(NSEvent.mouseLocation)" }
     #endif
 

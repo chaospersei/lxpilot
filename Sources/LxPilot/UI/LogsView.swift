@@ -3,8 +3,8 @@ import AppKit
 import LxPilotCore
 
 struct LogsView: View {
-    @EnvironmentObject var state: AppState
-    @EnvironmentObject var logStore: LogStore
+    @Environment(AppState.self) private var state
+    @Environment(LogStore.self) private var logStore
     @State private var query = ""
     @State private var level = "all"
     @State private var follow = true

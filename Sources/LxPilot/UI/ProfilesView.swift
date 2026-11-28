@@ -3,7 +3,7 @@ import AppKit
 import LxPilotCore
 
 struct ProfilesView: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
     @State private var showingAdd = false
     @State private var updating: Set<UUID> = []
 
@@ -50,7 +50,7 @@ struct ProfilesView: View {
         }
         .sheet(isPresented: $showingAdd) {
             AddProfileSheet()
-                .environmentObject(state)
+                .environment(state)
         }
     }
 
@@ -63,7 +63,7 @@ struct ProfilesView: View {
 }
 
 struct ProfileCard: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
     let profile: Profile
     let isUpdating: Bool
     let onUpdate: () -> Void
@@ -140,7 +140,7 @@ struct ProfileCard: View {
 }
 
 struct AddProfileSheet: View {
-    @EnvironmentObject var state: AppState
+    @Environment(AppState.self) private var state
     @Environment(\.dismiss) private var dismiss
 
     @State private var name = ""

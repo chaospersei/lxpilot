@@ -5,75 +5,76 @@ import UniformTypeIdentifiers
 import LxPilotCore
 
 @MainActor
-final class AppState: ObservableObject {
+@Observable
+final class AppState {
     static let shared = AppState()
 
     // Persistent
-    @Published var settings: AppSettings {
+    var settings: AppSettings {
         didSet {
             if settings != oldValue { persistSettings() }
             if settings.selectedProfileID != oldValue.selectedProfileID { refreshProfileSnapshot() }
         }
     }
-    @Published var profiles: [Profile] = [] {
+    var profiles: [Profile] = [] {
         didSet { refreshProfileSnapshot() }
     }
     /// What the Routes page shows of the selected profile; recomputed when the profile, its file
     /// or the running config changes (`refreshProfileSnapshot`).
-    @Published private(set) var profileSnapshot = ProfileSnapshot.empty
+    private(set) var profileSnapshot = ProfileSnapshot.empty
 
     // Navigation / messages
-    @Published var page: Page = .dashboard {
+    var page: Page = .dashboard {
         didSet { if page == .logs { logStore.flush() } }
     }
     /// The one message shown in the banner at the top of the window; nothing in the app is modal.
-    @Published var notice: Notice?
+    var notice: Notice?
     /// Column sort of the connections table. Kept here, not in the page: a page's own state is
     /// dropped whenever the page or the window goes away.
-    @Published var connectionSort: [KeyPathComparator<ConnectionRow>] = []
+    var connectionSort: [KeyPathComparator<ConnectionRow>] = []
 
     // Core
-    @Published var coreState: CoreState = .stopped
-    @Published var coreVersion = ""
-    @Published var coreInstalled = false
-    @Published var installing = false
-    @Published var serviceStatus: ServiceStatus = .unknown(-1)
-    @Published var serviceStatusText = ""
-    @Published var serviceBusy = false
-    @Published var installStatus = ""
-    @Published var startedAt: Date?
+    var coreState: CoreState = .stopped
+    var coreVersion = ""
+    var coreInstalled = false
+    var installing = false
+    var serviceStatus: ServiceStatus = .unknown(-1)
+    var serviceStatusText = ""
+    var serviceBusy = false
+    var installStatus = ""
+    var startedAt: Date?
 
     // Live data
-    @Published var groups: [ProxyGroup] = []
-    @Published var proxyTypes: [String: String] = [:]
-    @Published var delays: [String: Int] = [:]
-    @Published var testingGroups: Set<String> = []
+    var groups: [ProxyGroup] = []
+    var proxyTypes: [String: String] = [:]
+    var delays: [String: Int] = [:]
+    var testingGroups: Set<String> = []
     let live = LiveStats()
     let logStore = LogStore()
     /// False while the main window is closed, minimised or fully covered: the page content is not
     /// built at all then, and the poll skips what only the window would show.
-    @Published var windowVisible = true
+    var windowVisible = true
     /// The status item popover is open: it needs the connection list and a one-second poll.
-    var popoverVisible = false
-    @Published var mode = ""
-    @Published var modeList: [String] = []
-    @Published var ipInfo: IPInfo?
-    @Published var ipLoading = false
-    @Published var proxyProbe: ProxyChecker.Result?
+    @ObservationIgnored var popoverVisible = false
+    var mode = ""
+    var modeList: [String] = []
+    var ipInfo: IPInfo?
+    var ipLoading = false
+    var proxyProbe: ProxyChecker.Result?
 
     // Wi-Fi rules
-    @Published var currentSSID: String?
+    var currentSSID: String?
     /// The last thing a Wi-Fi rule did, with the time: shown on the "Сети" page.
-    @Published var wifiNote: String?
+    var wifiNote: String?
     /// The Mac is on Wi-Fi but the network's name could not be had; lookups go on.
-    @Published var wifiUnknown = false
-    @Published var knownNetworks: [String] = []
-    @Published var probing = false
+    var wifiUnknown = false
+    var knownNetworks: [String] = []
+    var probing = false
     /// The config the running core was given (profile + overlay), for node details the Clash API lacks.
-    @Published private(set) var activeConfig: JSON?
-    var probedNode: String?
-    var autoTestedGroups: Set<String> = []
-    var routingApplyTask: Task<Void, Never>?
+    private(set) var activeConfig: JSON?
+    @ObservationIgnored var probedNode: String?
+    @ObservationIgnored var autoTestedGroups: Set<String> = []
+    @ObservationIgnored var routingApplyTask: Task<Void, Never>?
 
     let core: CoreManager
 
@@ -82,30 +83,30 @@ final class AppState: ObservableObject {
     /// `reload` and the Wi-Fi rules queue themselves; the `perform…` methods are what runs inside
     /// a queued job and must never be called from outside one, nor call the queued forms.
     private let commands = SerialQueue()
-    var pollTask: Task<Void, Never>?
-    var logTask: Task<Void, Never>?
-    var pollFailures = 0
-    var traffic = TrafficMeter()
-    var ipv6Follower = IPv6Follower()
-    var logFlushScheduled = false
-    var nextProxyRefresh = Date.distantPast
-    var nextResourceSample = Date.distantPast
-    var nextProbe = Date.distantFuture
-    private var bootstrapped = false
+    @ObservationIgnored var pollTask: Task<Void, Never>?
+    @ObservationIgnored var logTask: Task<Void, Never>?
+    @ObservationIgnored var pollFailures = 0
+    @ObservationIgnored var traffic = TrafficMeter()
+    @ObservationIgnored var ipv6Follower = IPv6Follower()
+    @ObservationIgnored var logFlushScheduled = false
+    @ObservationIgnored var nextProxyRefresh = Date.distantPast
+    @ObservationIgnored var nextResourceSample = Date.distantPast
+    @ObservationIgnored var nextProbe = Date.distantFuture
+    @ObservationIgnored private var bootstrapped = false
     private let wifi = WiFiMonitor()
-    var wifiTask: Task<Void, Never>?
+    @ObservationIgnored var wifiTask: Task<Void, Never>?
     /// Which network the Mac is on and whether that can be trusted. It decides; this class looks
     /// the name up, keeps the timers and acts on the core. `currentSSID` and `wifiUnknown` are
     /// its published copies for the views.
-    var wifiTracker = WiFiTracker() {
+    @ObservationIgnored var wifiTracker = WiFiTracker() {
         didSet {
             if wifiTracker.currentSSID != currentSSID { currentSSID = wifiTracker.currentSSID }
             if wifiTracker.unknown != wifiUnknown { wifiUnknown = wifiTracker.unknown }
         }
     }
-    var wifiRetryTask: Task<Void, Never>?
+    @ObservationIgnored var wifiRetryTask: Task<Void, Never>?
     /// What the running TUN config assumed about the Mac's own IPv6; nil without TUN.
-    var tunHostIPv6: Bool?
+    @ObservationIgnored var tunHostIPv6: Bool?
 
     static let proxyDirtyKey = "systemProxyDirty"
 
@@ -155,7 +156,7 @@ final class AppState: ObservableObject {
         guard source.engine == .lxd else { return nil }
         return LxdClient(port: source.lxdPort, secret: source.lxdSecret)
     }
-    var cachedIdentity: (password: String, identity: SecIdentity)?
+    @ObservationIgnored var cachedIdentity: (password: String, identity: SecIdentity)?
     private func serviceIdentity(password: String) -> SecIdentity? {
         if let cachedIdentity, cachedIdentity.password == password { return cachedIdentity.identity }
         guard let loaded = try? ClientIdentity.load(password: password) else { return nil }
@@ -183,7 +184,7 @@ final class AppState: ObservableObject {
         plannedCache = (key, node)
         return node
     }
-    private var plannedCache: (key: String, node: CurrentNode?)?
+    @ObservationIgnored private var plannedCache: (key: String, node: CurrentNode?)?
 
     /// Tags whose traffic does not go through a proxy: direct, block and DNS outbounds of the running config.
     var nonProxyOutboundTags: Set<String> {
