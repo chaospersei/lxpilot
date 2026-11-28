@@ -54,6 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if DEBUG
         if ProcessInfo.processInfo.environment["LXPILOT_SELFTEST_WINDOW"] == "1" { selfTestWindow() }
         if ProcessInfo.processInfo.environment["LXPILOT_SELFTEST_CORE"] == "1" { selfTestCore() }
+        if let folder = ProcessInfo.processInfo.environment["LXPILOT_SELFTEST_PAGES"] { selfTestPages(into: folder) }
         #endif
     }
 

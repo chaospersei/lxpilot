@@ -312,3 +312,64 @@ private func index(_ rules: [JSON], where test: (JSON) -> Bool) -> Int? { rules.
         #expect(throws: AppError.self) { try ProfileImporter.convert("hello", testURL: "https://example.org") }
     }
 }
+
+@Suite struct ProfileSnapshotTests {
+    static let stored: JSON = {
+        let sniff: JSON = ["action": "sniff"]
+        let direct: JSON = ["domain_suffix": ["example.org"], "outbound": "direct-out"]
+        let logical: JSON = ["type": "logical", "mode": "or", "rules": [direct], "outbound": "direct-out"]
+        let geo: JSON = ["tag": "geoip-ru", "type": "remote", "format": "binary", "url": "https://example.org/geoip-ru.srs"]
+        let route: JSON = ["rules": [sniff, direct, logical], "final": "node-1", "rule_set": [geo]]
+        let node: JSON = ["type": "vless", "tag": "node-1", "server": "example.org", "server_port": 443]
+        let out: JSON = ["type": "direct", "tag": "direct-out"]
+        return ["outbounds": [node, out], "route": route]
+    }()
+
+    @Test func rulesComeFromTheFileAsWritten() {
+        let snapshot = ProfileSnapshot(stored: Self.stored, effective: nil)
+        #expect(snapshot.rules.count == 3)
+        #expect(snapshot.rules.map(\.role) == [.service, .route, .route])
+        #expect(snapshot.rules[1].converted != nil)
+        #expect(snapshot.rules[2].converted == nil)   // a logical rule is shown, not editable
+        #expect(snapshot.insertionIndex == 1)
+        #expect(snapshot.finalTag == "node-1")
+        #expect(snapshot.ruleSetTags == ["geoip-ru"])
+        #expect(snapshot.routableTags.contains("node-1"))
+    }
+
+    /// Connected, the pickers offer what the core really has — the selector the overlay added
+    /// included — while the list of profile rules stays the file's own.
+    @Test func pickersFollowTheRunningConfig() {
+        var settings = AppSettings()
+        settings.clashSecret = "s"
+        settings.appRules = [AppRule(name: "Firefox", path: "/Applications/Firefox.app", mode: .direct)]
+        let running = ConfigBuilder.overlay(Self.stored, settings: settings)
+        let snapshot = ProfileSnapshot(stored: Self.stored, effective: running)
+        #expect(snapshot.routableTags.contains("proxy"))
+        #expect(!ProfileSnapshot(stored: Self.stored, effective: nil).routableTags.contains("proxy"))
+        #expect(snapshot.rules.count == 3)            // our inserted app rule is not a profile rule
+        #expect(snapshot.finalTag == "node-1")        // nor is the final the overlay redirected
+    }
+
+    @Test func noProfileIsEmpty() {
+        #expect(ProfileSnapshot.empty.rules.isEmpty)
+        #expect(ProfileSnapshot.empty.routableTags.isEmpty)
+        #expect(ProfileSnapshot.empty.insertionIndex == 0)
+        #expect(ProfileSnapshot(stored: nil, effective: nil) == .empty)
+    }
+}
+
+@Suite struct TypedListsTests {
+    @Test func listsSplitOnCommasSemicolonsAndNewlines() {
+        #expect(listEntries(" a.example.org, b.example.org;c.example.org\n\n d ") == ["a.example.org", "b.example.org", "c.example.org", "d"])
+        #expect(listEntries("My Home Network, other") == ["My Home Network", "other"])   // a space is part of an entry…
+        #expect(listEntries("10.0.0.1 10.0.0.2", spacesSeparate: true) == ["10.0.0.1", "10.0.0.2"])   // …unless entries cannot contain one
+        #expect(listEntries("  ,; ").isEmpty)
+    }
+
+    @Test func tunAddressesAreSortedIntoUsableAndNot() {
+        let parsed = TunExclusions.parseAddresses("8.8.8.8, 10.0.0.0/8 8.8.8.8/32; example.org\n1.2.3.4/33")
+        #expect(parsed.accepted == ["8.8.8.8/32", "10.0.0.0/8"])   // normalised, the repeat dropped
+        #expect(parsed.rejected == ["example.org", "1.2.3.4/33"])
+    }
+}

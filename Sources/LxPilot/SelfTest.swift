@@ -108,6 +108,108 @@ extension AppDelegate {
         }
     }
 
+    /// `LXPILOT_SELFTEST_PAGES=<folder>` with `LXPILOT_HOME`: draws every page with the same sample
+    /// data into PNG files, for comparing the interface before and after a change that should
+    /// not alter it. The pages are drawn in a plain window: the main one's glass does not come
+    /// out of `cacheDisplay`.
+    func selfTestPages(into folder: String) {
+        Task { @MainActor in
+            let state = AppState.shared
+            guard let home = ProcessInfo.processInfo.environment["LXPILOT_HOME"], !home.isEmpty else {
+                NSLog("selftest-pages: refused, needs LXPILOT_HOME")
+                exit(2)
+            }
+            NSApp.appearance = NSAppearance(named: .aqua)
+            // Ports nobody listens on: whatever a page asks the core must not reach a real one.
+            state.settings.clashPort = 29090
+            state.settings.mixedPort = 27890
+            state.settings.lxdPort = 29191
+            state.settings.systemProxyEnabled = false
+            state.settings.useSystemService = false
+            state.settings.accent = .indigo
+            state.settings.bypassDomains = ["localhost", "*.local", "10.0.0.0/8"]
+            state.settings.appRules = [AppRule(name: "Safari", path: "/Applications/Safari.app", mode: .direct),
+                                       AppRule(name: "curl", path: "/usr/bin/curl", mode: .proxy)]
+            state.settings.wifiRules = [WiFiRule(ssid: "Home", action: .disconnect)]
+            var routing = RoutingConfig()
+            routing.scenarios[0].rules = [RouteRule(match: .domainSuffix, values: ["example.org", "example.net"], target: .direct),
+                                          RouteRule(match: .ruleSet, values: ["geoip-ru"], target: .direct),
+                                          RouteRule(match: .port, values: ["25", "465"], target: .block)]
+            routing.scenarios.append(RouteScenario(name: "Работа", rules: [RouteRule(match: .domainKeyword, values: ["corp"], target: .proxy)], fallback: .direct))
+            routing.ruleSets = [RuleSetSource(tag: "ads", url: "https://example.org/ads.srs")]
+            routing.tunExclude = TunExclusions(ruleSets: ["geoip-ru"], addresses: ["100.64.0.0/10", "8.8.8.8/32"])
+            state.settings.routing = routing
+            let profile = #"{"outbounds":[{"type":"vless","tag":"node-1","server":"example.org","server_port":443,"uuid":"11111111-2222-3333-4444-555555555555","tls":{"enabled":true}},{"type":"trojan","tag":"node-2","server":"example.net","server_port":443,"password":"x"},{"type":"selector","tag":"proxy","outbounds":["node-1","node-2"]},{"type":"direct","tag":"direct-out"}],"route":{"rules":[{"action":"sniff"},{"protocol":"dns","action":"hijack-dns"},{"ip_is_private":true,"outbound":"direct-out"},{"rule_set":["geoip-ru"],"outbound":"direct-out"},{"domain_suffix":["example.com"],"outbound":"proxy"}],"final":"proxy","rule_set":[{"tag":"geoip-ru","type":"remote","format":"binary","url":"https://example.org/geoip-ru.srs"}]}}"#
+            if state.profiles.isEmpty { try? await state.addProfile(name: "Образец", url: nil, text: profile) }
+            if state.currentProfile == nil, let first = state.profiles.first { state.settings.selectedProfileID = first.id }
+
+            // A "running" look without a core: nothing polls, the pages only read these.
+            let connections = #"[{"id":"c1","metadata":{"network":"tcp","type":"tun/tun-in","sourceIP":"172.19.0.1","sourcePort":"50123","destinationIP":"203.0.113.5","destinationPort":"443","host":"www.example.org","processPath":"/Applications/Safari.app/Contents/MacOS/Safari"},"upload":912000,"download":48300000,"chains":["node-1","proxy"],"rule":"final","rulePayload":""},{"id":"c2","metadata":{"network":"udp","type":"tun/tun-in","sourceIP":"172.19.0.1","sourcePort":"50124","destinationIP":"192.0.2.9","destinationPort":"443","host":"","processPath":"/usr/bin/curl"},"upload":640,"download":2100,"chains":["direct-out"],"rule":"rule_set","rulePayload":"geoip-ru"},{"id":"c3","metadata":{"network":"tcp","type":"mixed/mixed-in","sourceIP":"127.0.0.1","sourcePort":"50125","destinationIP":"2001:db8::8a","destinationPort":"8443","host":"","processPath":""},"upload":14000,"download":9000,"chains":["node-2","proxy"],"rule":"final","rulePayload":""}]"#
+            state.live.connections = (try? JSONDecoder().decode([ClashConnection].self, from: Data(connections.utf8))) ?? []
+            state.live.connectionCount = state.live.connections.count
+            state.live.connectionRates = ["c1": 1_840_000, "c2": 300]
+            state.live.upSpeed = 31_000
+            state.live.downSpeed = 1_840_000
+            state.live.upTotal = 926_640
+            state.live.downTotal = 48_311_100
+            state.groups = [ProxyGroup(name: "proxy", type: "Selector", now: "node-1", all: ["node-1", "node-2"])]
+            state.proxyTypes = ["node-1": "VLESS", "node-2": "Trojan", "proxy": "Selector"]
+            state.delays = ["node-1": 142, "node-2": 380]
+            state.mode = "Rule"
+            state.modeList = ["Rule", "Работа"]
+            state.logStore.append(level: "info", text: "inbound/mixed[mixed-in]: tcp server started at 127.0.0.1:27890")
+            state.logStore.append(level: "warn", text: "dns: exchange failed for example.org. IN A: context deadline exceeded")
+            state.logStore.append(level: "error", text: "connection: open connection to 203.0.113.5:443 using outbound/vless[node-1]: i/o timeout")
+            state.logStore.flush()
+
+            @MainActor func pageView(_ page: Page) -> AnyView {
+                switch page {
+                case .dashboard: return AnyView(DashboardView())
+                case .proxies: return AnyView(ProxiesView())
+                case .routes: return AnyView(RoutesView())
+                case .apps: return AnyView(AppsView())
+                case .networks: return AnyView(NetworksView())
+                case .profiles: return AnyView(ProfilesView())
+                case .connections: return AnyView(ConnectionsView())
+                case .logs: return AnyView(LogsView())
+                case .tools: return AnyView(ToolsView())
+                }
+            }
+            try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+            let size = NSSize(width: 958, height: 720)
+            for running in [false, true] {
+                state.coreState = running ? .running : .stopped
+                for page in Page.allCases {
+                    // Stopped and running differ only where a page shows what the core reports.
+                    if running, ![Page.dashboard, .proxies, .connections, .logs].contains(page) { continue }
+                    state.page = page
+                    let content = pageView(page)
+                        .environmentObject(state)
+                        .environmentObject(state.live)
+                        .environmentObject(state.logStore)
+                        .tint(state.accent)
+                        .frame(width: size.width, height: size.height)
+                        .background(Color(nsColor: .windowBackgroundColor))
+                    let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -6000, y: -6000), size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+                    window.isReleasedWhenClosed = false
+                    let host = NSHostingView(rootView: content)
+                    window.contentView = host
+                    window.orderBack(nil)
+                    try? await Task.sleep(nanoseconds: 900_000_000)
+                    if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+                        host.cacheDisplay(in: host.bounds, to: rep)
+                        let name = "\(page.rawValue)\(running ? "-running" : "").png"
+                        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: folder).appendingPathComponent(name))
+                    }
+                    window.close()
+                }
+            }
+            state.coreState = .stopped
+            NSLog("selftest-pages: done")
+            exit(0)
+        }
+    }
+
     /// `LXPILOT_SELFTEST_WINDOW=1`: close the window the way the red button does, then bring it back.
     func selfTestWindow() {
         Task { @MainActor in

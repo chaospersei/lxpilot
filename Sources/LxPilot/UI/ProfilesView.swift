@@ -93,10 +93,10 @@ struct ProfileCard: View {
                             Button("Обновить", action: onUpdate)
                         }
                         Button("Открыть конфиг в редакторе") {
-                            NSWorkspace.shared.open(profile.fileURL)
+                            Desktop.open(profile.fileURL)
                         }
                         Button("Показать в Finder") {
-                            NSWorkspace.shared.activateFileViewerSelecting([profile.fileURL])
+                            Desktop.revealInFinder(profile.fileURL)
                         }
                         Divider()
                         Button("Удалить", role: .destructive) {
@@ -202,11 +202,10 @@ struct AddProfileSheet: View {
     }
 
     private func paste() {
-        let board = NSPasteboard.general
-        let files = (board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
-        if !files.isEmpty {
+        switch Desktop.clipboard {
+        case .files(let files):
             load(files: files)
-        } else if let pasted = board.string(forType: .string), !pasted.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        case .text(let pasted):
             let trimmed = pasted.trimmingCharacters(in: .whitespacesAndNewlines)
             if trimmed.lowercased().hasPrefix("http://") || trimmed.lowercased().hasPrefix("https://") {
                 url = trimmed
@@ -215,22 +214,17 @@ struct AddProfileSheet: View {
                 url = ""
             }
             failure = nil
-        } else if let image = NSImage(pasteboard: board) {
+        case .image(let image):
             load(suggestedName: nil) { try ImportSource.text(fromImage: image) }
-        } else {
+        case .nothing:
             failure = "В буфере обмена нет ни текста, ни картинки."
         }
     }
 
     private func pickFile() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = false
         // Several pictures at once: the Amnezia app splits its export over a series of QR codes.
-        panel.allowsMultipleSelection = true
-        panel.message = "Конфиг sing-box (JSON), конфиг AmneziaWG / WireGuard (.conf) или картинка с QR-кодом"
-        guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
-        load(files: panel.urls)
+        let files = Desktop.pickFiles(message: "Конфиг sing-box (JSON), конфиг AmneziaWG / WireGuard (.conf) или картинка с QR-кодом")
+        if !files.isEmpty { load(files: files) }
     }
 
     private func load(files: [URL]) {

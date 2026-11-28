@@ -213,25 +213,15 @@ struct ScenarioEditor: View {
 /// Scenario name = clash_mode: committed on Return or when focus leaves, so typing does not re-apply per keystroke.
 struct NameField: View {
     @Binding var text: String
-    @State private var draft = ""
-    @FocusState private var focused: Bool
 
     var body: some View {
-        TextField("Название сценария", text: $draft)
+        CommitField(placeholder: "Название сценария", value: $text, show: { $0 }, parse: { typed in
+            let clean = typed.trimmingCharacters(in: .whitespaces)
+            return clean.isEmpty ? nil : clean      // a scenario without a name keeps the one it had
+        })
             .textFieldStyle(.roundedBorder)
             .font(.system(size: 14, weight: .semibold))
             .frame(width: 240)
-            .focused($focused)
-            .onSubmit(commit)
-            .onChange(of: focused) { _, active in if !active { commit() } }
-            .onAppear { draft = text }
-            .onChange(of: text) { _, value in if !focused { draft = value } }
-    }
-
-    private func commit() {
-        let clean = draft.trimmingCharacters(in: .whitespaces)
-        guard !clean.isEmpty else { draft = text; return }
-        if clean != text { text = clean }
     }
 }
 
@@ -239,8 +229,6 @@ struct RuleRow: View {
     @EnvironmentObject var state: AppState
     @Binding var rule: RouteRule
     let onDelete: () -> Void
-    @State private var draft = ""
-    @FocusState private var focused: Bool
 
     var body: some View {
         HStack(spacing: 8) {
@@ -255,14 +243,9 @@ struct RuleRow: View {
             if rule.match == .ruleSet {
                 RuleSetField(values: $rule.values)
             } else {
-                TextField(rule.match.placeholder, text: $draft)
+                CommitField(rule.match.placeholder, list: $rule.values)
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 12, design: .monospaced))
-                    .focused($focused)
-                    .onSubmit(commit)
-                    .onChange(of: focused) { _, active in if !active { commit() } }
-                    .onAppear { draft = rule.values.joined(separator: ", ") }
-                    .onChange(of: rule.values) { _, values in if !focused { draft = values.joined(separator: ", ") } }
             }
             Image(systemName: "arrow.right")
                 .foregroundStyle(.secondary)
@@ -273,14 +256,6 @@ struct RuleRow: View {
                 .foregroundStyle(.secondary)
         }
         .opacity(rule.enabled ? 1 : 0.55)
-    }
-
-    private func commit() {
-        let values = draft
-            .split(whereSeparator: { $0 == "," || $0 == "\n" || $0 == ";" })
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }
-        if values != rule.values { rule.values = values }
     }
 }
 
@@ -313,7 +288,7 @@ struct RuleSetField: View {
     }
 
     private var knownTags: [String] {
-        var tags = state.profileConfig.map(ConfigBuilder.profileRuleSetTags) ?? []
+        var tags = state.profileSnapshot.ruleSetTags
         for source in state.settings.routing.ruleSets where source.enabled && !tags.contains(source.tag) && !source.tag.isEmpty {
             tags.append(source.tag)
         }
@@ -331,7 +306,7 @@ struct TargetPicker: View {
             Text(RouteTarget.proxy.title).tag(RouteTarget.proxy)
             Text(RouteTarget.direct.title).tag(RouteTarget.direct)
             if allowBlock { Text(RouteTarget.block.title).tag(RouteTarget.block) }
-            let tags = state.profileConfig.map(ConfigBuilder.routableOutboundTags) ?? []
+            let tags = state.profileSnapshot.routableTags
             if !tags.isEmpty {
                 Divider()
                 ForEach(tags, id: \.self) { tag in Text(tag).tag(RouteTarget.outbound(tag)) }
@@ -354,7 +329,7 @@ struct RuleSetsCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             CardTitle(icon: "shippingbox", title: "Наборы правил")
-            let profileTags = state.profileConfig.map(ConfigBuilder.profileRuleSetTags) ?? []
+            let profileTags = state.profileSnapshot.ruleSetTags
             if !profileTags.isEmpty {
                 Text("Из профиля: " + profileTags.joined(separator: ", "))
                     .font(.system(size: 11))
@@ -405,8 +380,7 @@ struct RuleSetsCard: View {
 struct TunExclusionsCard: View {
     @EnvironmentObject var state: AppState
     @Binding var exclude: TunExclusions
-    @State private var draft = ""
-    @FocusState private var focused: Bool
+    @State private var rejected: [String] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -426,19 +400,13 @@ struct TunExclusionsCard: View {
 
             Text("Адреса и подсети")
                 .font(.system(size: 11, weight: .medium))
-            TextField("192.168.0.0/16, 10.1.2.3", text: $draft, axis: .vertical)
+            // Only what parses is stored; the rest stays in the field, marked, for the user to fix.
+            CommitField(placeholder: "192.168.0.0/16, 10.1.2.3", value: $exclude.addresses,
+                        show: { $0.joined(separator: ", ") }, parse: { TunExclusions.parseAddresses($0).accepted },
+                        axis: .vertical, keepsTypedText: true, onDraft: { rejected = TunExclusions.parseAddresses($0).rejected })
                 .lineLimit(1...5)
                 .textFieldStyle(.roundedBorder)
                 .font(.system(size: 12, design: .monospaced))
-                .focused($focused)
-                .onSubmit(commit)
-                .onChange(of: focused) { _, active in if !active { commit() } }
-                .onAppear { draft = exclude.addresses.joined(separator: ", ") }
-                .onChange(of: exclude.addresses) { _, values in
-                    // A change from elsewhere replaces the text; our own commit leaves it, typos included.
-                    if !focused, accepted(draft) != values { draft = values.joined(separator: ", ") }
-                }
-            let rejected = entries(draft).filter { ConfigBuilder.normalizedCIDR($0) == nil }
             if !rejected.isEmpty {
                 Text("Не адрес и не подсеть: " + rejected.joined(separator: ", "))
                     .font(.caption)
@@ -461,24 +429,6 @@ struct TunExclusionsCard: View {
         if !state.settings.tunEnabled { return "TUN сейчас выключен — исключения начнут действовать вместе с ним." }
         return nil
     }
-
-    private func entries(_ text: String) -> [String] {
-        text.split(whereSeparator: { $0 == "," || $0 == "\n" || $0 == ";" || $0 == " " })
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }
-    }
-
-    private func accepted(_ text: String) -> [String] {
-        var values: [String] = []
-        for value in entries(text).compactMap(ConfigBuilder.normalizedCIDR) where !values.contains(value) { values.append(value) }
-        return values
-    }
-
-    /// Only what parses is stored; the rest stays in the field, marked, for the user to fix.
-    private func commit() {
-        let values = accepted(draft)
-        if values != exclude.addresses { exclude.addresses = values }
-    }
 }
 
 // MARK: - Profile rules
@@ -488,7 +438,7 @@ struct ProfileTile: View {
     let selected: Bool
 
     var body: some View {
-        let rules = state.storedProfileConfig.map(ConfigBuilder.profileRules) ?? []
+        let rules = state.profileSnapshot.rules
         let routeCount = rules.filter { $0.role == .route }.count
         HStack(spacing: 10) {
             Image(systemName: "doc.text")
@@ -516,9 +466,9 @@ struct ProfileTile: View {
 /// inserted, plus import into the editor.
 struct ProfileRulesView: View {
     @EnvironmentObject var state: AppState
-    @State private var rules: [ProfileRule] = []
-    @State private var insertAt = 0
-    @State private var final: String?
+    private var rules: [ProfileRule] { state.profileSnapshot.rules }
+    private var insertAt: Int { state.profileSnapshot.insertionIndex }
+    private var final: String? { state.profileSnapshot.finalTag }
 
     private var replace: Binding<Bool> {
         Binding(get: { state.settings.routing.replaceProfileRules }, set: {
@@ -543,7 +493,6 @@ struct ProfileRulesView: View {
                     .help("Правила профиля, которые редактор умеет выражать, не передаются ядру — действуют только их копии в редакторе. Остальные правила профиля остаются.")
                 Button {
                     state.importProfileRules()
-                    load()
                 } label: {
                     Label("Импортировать в редактор", systemImage: "square.and.arrow.down")
                 }
@@ -586,21 +535,8 @@ struct ProfileRulesView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .card()
         .padding(.bottom, 20)
-        .onAppear(perform: load)
-        .onChange(of: state.currentProfile?.id) { _, _ in load() }
-        .onChange(of: state.currentProfile?.updatedAt) { _, _ in load() }
-    }
-
-    private func load() {
-        guard let config = state.storedProfileConfig else {
-            rules = []
-            final = nil
-            return
-        }
-        rules = ConfigBuilder.profileRules(config)
-        let route = config["route"] as? JSON ?? [:]
-        insertAt = ConfigBuilder.insertionIndex(route["rules"] as? [JSON] ?? [])
-        final = route["final"] as? String
+        // The file may have been edited outside the app since the page was last shown.
+        .onAppear { state.refreshProfileSnapshot() }
     }
 }
 

@@ -36,7 +36,7 @@ struct LogsView: View {
                 Toggle("Следить", isOn: $follow)
                     .toggleStyle(.checkbox)
                 Button {
-                    NSWorkspace.shared.open(Paths.lxdLog(root: state.settings.tunEnabled))
+                    Desktop.open(Paths.lxdLog(root: state.settings.tunEnabled))
                 } label: {
                     Image(systemName: "doc.text.magnifyingglass")
                 }

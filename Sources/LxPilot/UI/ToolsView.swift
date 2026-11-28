@@ -7,8 +7,6 @@ struct ToolsView: View {
     @EnvironmentObject var state: AppState
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
 
-    @State private var bypassText = ""
-
     private let portFormat = IntegerFormatStyle<Int>().grouping(.never)
 
     var body: some View {
@@ -65,7 +63,7 @@ struct ToolsView: View {
                     }
                     .disabled(state.installing)
                     Button {
-                        NSWorkspace.shared.activateFileViewerSelecting([Paths.binDir])
+                        Desktop.revealInFinder(Paths.binDir)
                     } label: {
                         Image(systemName: "folder")
                     }
@@ -154,15 +152,9 @@ struct ToolsView: View {
                     .frame(width: 320)
             }
             LabeledContent("Исключения системного прокси") {
-                TextField("", text: $bypassText)
+                // Committed on Return or when focus leaves: every change of the settings is written to disk.
+                CommitField("", list: $state.settings.bypassDomains)
                     .frame(width: 320)
-                    .onAppear { bypassText = state.settings.bypassDomains.joined(separator: ", ") }
-                    .onChange(of: bypassText) { _, value in
-                        state.settings.bypassDomains = value
-                            .split(separator: ",")
-                            .map { $0.trimmingCharacters(in: .whitespaces) }
-                            .filter { !$0.isEmpty }
-                    }
             }
             Text("Clash API и lxd слушают только 127.0.0.1 и закрыты случайными секретами. Если автоуправление входящими выключено, inbounds берутся из профиля как есть.")
                 .font(.caption)
@@ -206,7 +198,7 @@ struct ToolsView: View {
             }
             LabeledContent("Данные приложения") {
                 Button("Открыть папку") {
-                    NSWorkspace.shared.open(Paths.appSupport)
+                    Desktop.open(Paths.appSupport)
                 }
             }
             LabeledContent(AppInfo.version.map { "LxPilot \($0)" } ?? "LxPilot, сборка для разработки") {

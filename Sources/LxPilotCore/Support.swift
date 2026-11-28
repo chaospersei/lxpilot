@@ -118,3 +118,11 @@ package func plural(_ n: Int, _ one: String, _ few: String, _ many: String) -> S
     if (2...4).contains(m10) && !(12...14).contains(m100) { return few }
     return many
 }
+
+/// A list typed into one text field: "a, b; c" → ["a", "b", "c"]. Spaces separate only where the
+/// entries cannot contain them (addresses), which the caller says.
+package func listEntries(_ text: String, spacesSeparate: Bool = false) -> [String] {
+    text.split(whereSeparator: { $0 == "," || $0 == "\n" || $0 == ";" || (spacesSeparate && $0 == " ") })
+        .map { $0.trimmingCharacters(in: .whitespaces) }
+        .filter { !$0.isEmpty }
+}

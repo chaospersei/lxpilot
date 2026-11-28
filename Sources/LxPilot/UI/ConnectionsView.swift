@@ -42,35 +42,6 @@ struct ConnectionRow: Identifiable {
     }
 }
 
-/// Name and icon of the app behind a process path. Looked up once per path: the icon comes from
-/// Launch Services, far too slow to ask for on every one-second redraw.
-@MainActor
-enum ProcessApps {
-    struct Entry {
-        let name: String
-        let icon: NSImage?
-    }
-
-    private static var cache: [String: Entry] = [:]
-
-    static func entry(for path: String?) -> Entry? {
-        guard let path, !path.isEmpty else { return nil }
-        if let hit = cache[path] { return hit }
-        let entry: Entry
-        // A helper deep inside a bundle is shown as the app the user knows it by.
-        if let range = path.range(of: ".app/") {
-            let bundle = String(path[..<range.lowerBound]) + ".app"
-            var name = FileManager.default.displayName(atPath: bundle)
-            if name.hasSuffix(".app") { name.removeLast(4) }
-            entry = Entry(name: name, icon: NSWorkspace.shared.icon(forFile: bundle))
-        } else {
-            entry = Entry(name: (path as NSString).lastPathComponent, icon: nil)
-        }
-        cache[path] = entry
-        return entry
-    }
-}
-
 /// Parsed start times by connection id: the core sends a string, and the table asks every second.
 @MainActor
 private enum ConnectionStarts {
@@ -313,10 +284,7 @@ struct ConnectionsView: View {
                     Task { for target in targets { await state.closeConnection(target.connectionID) } }
                 }
                 if targets.count == 1, let target = targets.first {
-                    Button("Скопировать адрес") {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(target.hostText, forType: .string)
-                    }
+                    Button("Скопировать адрес") { Desktop.copy(target.hostText) }
                 }
             }
         }

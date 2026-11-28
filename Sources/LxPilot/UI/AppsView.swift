@@ -65,7 +65,7 @@ struct AddAppMenu: View {
                         Label {
                             Text(app.name)
                         } icon: {
-                            Image(nsImage: AppRuleCard.icon(for: app.url.path, side: 16))
+                            Image(nsImage: ProcessApps.icon(forPath: app.url.path, side: 16))
                         }
                     }
                 }
@@ -82,16 +82,10 @@ struct AppRuleCard: View {
     @EnvironmentObject var state: AppState
     let rule: AppRule
 
-    static func icon(for path: String, side: CGFloat) -> NSImage {
-        let image = NSWorkspace.shared.icon(forFile: path)
-        image.size = NSSize(width: side, height: side)
-        return image
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 10) {
-                Image(nsImage: AppRuleCard.icon(for: rule.path, side: 36))
+                Image(nsImage: ProcessApps.icon(forPath: rule.path, side: 36))
                     .opacity(rule.enabled ? 1 : 0.45)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(rule.name)

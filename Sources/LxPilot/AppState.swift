@@ -10,9 +10,17 @@ final class AppState: ObservableObject {
 
     // Persistent
     @Published var settings: AppSettings {
-        didSet { if settings != oldValue { persistSettings() } }
+        didSet {
+            if settings != oldValue { persistSettings() }
+            if settings.selectedProfileID != oldValue.selectedProfileID { refreshProfileSnapshot() }
+        }
     }
-    @Published var profiles: [Profile] = []
+    @Published var profiles: [Profile] = [] {
+        didSet { refreshProfileSnapshot() }
+    }
+    /// What the Routes page shows of the selected profile; recomputed when the profile, its file
+    /// or the running config changes (`refreshProfileSnapshot`).
+    @Published private(set) var profileSnapshot = ProfileSnapshot.empty
 
     // Navigation / messages
     @Published var page: Page = .dashboard {
@@ -107,6 +115,13 @@ final class AppState: ObservableObject {
         profiles = AppState.loadProfiles()
         coreInstalled = core.binaryExists
         core.onUnexpectedExit = { [weak self] message in self?.coreDied(message) }
+        refreshProfileSnapshot()
+    }
+
+    /// Also called when the Routes page opens: the profile file may have been edited outside the app.
+    func refreshProfileSnapshot() {
+        let snapshot = ProfileSnapshot(stored: storedProfileConfig, effective: activeConfig)
+        if snapshot != profileSnapshot { profileSnapshot = snapshot }
     }
 
     // MARK: - Derived
@@ -217,7 +232,8 @@ final class AppState: ObservableObject {
         #if DEBUG
         // The self-tests drive the app themselves: no auto-connect, no Wi-Fi rules, no proxy cleanup.
         let environment = ProcessInfo.processInfo.environment
-        if environment["LXPILOT_SELFTEST_WINDOW"] == "1" || environment["LXPILOT_SELFTEST_CORE"] == "1" { return }
+        if environment["LXPILOT_SELFTEST_WINDOW"] == "1" || environment["LXPILOT_SELFTEST_CORE"] == "1"
+            || environment["LXPILOT_SELFTEST_PAGES"] != nil { return }
         #endif
         // The path monitor reports once as it starts; with the router known that is not a change.
         wifiTracker = WiFiTracker(router: WiFiMonitor.routerFingerprint)
@@ -262,6 +278,7 @@ final class AppState: ObservableObject {
         runningSettings = settings
         coreState = .running
         if let text = try? String(contentsOf: Paths.runConfig, encoding: .utf8) { activeConfig = ConfigBuilder.parseJSON(text) }
+        refreshProfileSnapshot()
         // The network may have changed while nobody was watching; the poll compares and reloads.
         tunHostIPv6 = settings.tunEnabled && settings.manageInbounds ? ConfigBuilder.tunHasIPv6(activeConfig) : nil
         let uptime = (try? await lxd?.stats())?.coreUptimeSeconds ?? 0
@@ -437,12 +454,14 @@ final class AppState: ObservableObject {
     private func accept(_ built: BuiltConfig, settings: AppSettings) {
         activeConfig = built.json
         runningSettings = settings
+        refreshProfileSnapshot()
         tunHostIPv6 = settings.tunEnabled && settings.manageInbounds ? built.hostIPv6 : nil
     }
 
     private func forgetRunningConfig() {
         activeConfig = nil
         runningSettings = nil
+        refreshProfileSnapshot()
         tunHostIPv6 = nil
     }
 

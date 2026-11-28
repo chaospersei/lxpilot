@@ -86,12 +86,6 @@ extension AppState {
         }
     }
 
-    /// The selected profile as JSON (the running config when connected), for pickers in the editor.
-    var profileConfig: JSON? {
-        if let activeConfig { return activeConfig }
-        return storedProfileConfig
-    }
-
     /// The profile file as written, without the overlay: what the "Правила профиля" list shows.
     var storedProfileConfig: JSON? {
         guard let profile = currentProfile, let text = try? String(contentsOf: profile.fileURL, encoding: .utf8) else { return nil }

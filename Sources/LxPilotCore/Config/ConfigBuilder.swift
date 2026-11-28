@@ -153,3 +153,20 @@ package enum ConfigBuilder {
         return (tun["address"] as? String)?.contains(":") ?? false
     }
 }
+
+extension TunExclusions {
+    /// What was typed into the addresses field, sorted into what the config can take (normalised,
+    /// without repeats) and what is neither an address nor a subnet.
+    package static func parseAddresses(_ text: String) -> (accepted: [String], rejected: [String]) {
+        var accepted: [String] = []
+        var rejected: [String] = []
+        for entry in listEntries(text, spacesSeparate: true) {
+            guard let value = ConfigBuilder.normalizedCIDR(entry) else {
+                rejected.append(entry)
+                continue
+            }
+            if !accepted.contains(value) { accepted.append(value) }
+        }
+        return (accepted, rejected)
+    }
+}
