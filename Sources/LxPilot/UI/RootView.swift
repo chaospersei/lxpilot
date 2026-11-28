@@ -54,7 +54,9 @@ struct PageHeader<Trailing: View>: View {
         HStack(alignment: .center, spacing: 10) {
             Text(title)
                 .font(.system(size: 22, weight: .semibold))
-            Spacer()
+                .lineLimit(1)
+                .fixedSize()
+            Spacer(minLength: 0)
             trailing
         }
         .padding(.top, 6)

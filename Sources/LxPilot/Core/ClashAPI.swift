@@ -60,11 +60,16 @@ struct ClashConnection: Decodable, Identifiable, Equatable {
     }
     var totalBytes: Int64 { (upload ?? 0) + (download ?? 0) }
 
-    var hostText: String {
-        let host = (metadata.host?.isEmpty == false ? metadata.host : metadata.destinationIP) ?? "—"
-        if let port = metadata.destinationPort, !port.isEmpty { return "\(host):\(port)" }
-        return host
+    /// The domain when the core knows it, the address otherwise.
+    var hostOnly: String { (metadata.host?.isEmpty == false ? metadata.host : metadata.destinationIP) ?? "—" }
+    var portSuffix: String {
+        guard let port = metadata.destinationPort, !port.isEmpty else { return "" }
+        return ":\(port)"
     }
+    /// An IPv6 address is bracketed before a port, or the two cannot be told apart.
+    var hostLabel: String { hostOnly.contains(":") && !portSuffix.isEmpty ? "[\(hostOnly)]" : hostOnly }
+    var hostText: String { hostLabel + portSuffix }
+    var networkText: String { (metadata.network ?? "").uppercased() }
     var chainText: String { (chains ?? []).reversed().joined(separator: " → ") }
     var ruleText: String {
         let r = rule ?? ""

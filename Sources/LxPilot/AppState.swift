@@ -19,6 +19,9 @@ final class AppState: ObservableObject {
     }
     /// The one message shown in the banner at the top of the window; nothing in the app is modal.
     @Published var notice: Notice?
+    /// Column sort of the connections table. Kept here, not in the page: a page's own state is
+    /// dropped whenever the page or the window goes away.
+    @Published var connectionSort: [KeyPathComparator<ConnectionRow>] = []
 
     // Core
     @Published var coreState: CoreState = .stopped
