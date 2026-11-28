@@ -11,9 +11,19 @@ package struct AppError: LocalizedError {
 // MARK: - Paths
 
 package enum Paths {
-    package static let appSupport: URL = make(
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("LxPilot", isDirectory: true))
+    package static let appSupport: URL = make(root)
+
+    private static var root: URL {
+        #if DEBUG
+        // A development build can be pointed at a folder of its own, so that a scripted run never
+        // touches the real profiles, settings or core (`LXPILOT_SELFTEST_CORE`).
+        if let home = ProcessInfo.processInfo.environment["LXPILOT_HOME"], !home.isEmpty {
+            return URL(fileURLWithPath: home, isDirectory: true)
+        }
+        #endif
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("LxPilot", isDirectory: true)
+    }
 
     package static let binDir = make(appSupport.appendingPathComponent("bin", isDirectory: true))
     package static let profilesDir = make(appSupport.appendingPathComponent("profiles", isDirectory: true))

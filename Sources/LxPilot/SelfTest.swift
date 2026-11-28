@@ -3,9 +3,111 @@ import SwiftUI
 import AppKit
 import LxPilotCore
 
-// Checks that need a real window and so cannot live in the test target. Run with
-// `LXPILOT_SELFTEST_WINDOW=1 swift run`; the results go to the log.
+// Checks that need a real window or a real core and so cannot live in the test target.
+// `LXPILOT_SELFTEST_WINDOW=1 swift run` — the window; `LXPILOT_SELFTEST_CORE=1` with
+// `LXPILOT_HOME=<empty folder holding bin/sing-box>` — the core lifecycle. The results go to the log.
 extension AppDelegate {
+    /// Starts, reloads and stops a real core through `AppState`, the way the UI would, on ports and
+    /// in a folder of its own. Refuses to run against the real application data.
+    func selfTestCore() {
+        Task { @MainActor in
+            let state = AppState.shared
+            @MainActor func log(_ text: String) { NSLog("selftest-core: %@", text) }
+            @MainActor func finish(_ code: Int32) async -> Never {
+                await state.stop()
+                state.shutdownSync()
+                exit(code)
+            }
+            guard let home = ProcessInfo.processInfo.environment["LXPILOT_HOME"], !home.isEmpty,
+                  !UserDefaults.standard.bool(forKey: AppState.proxyDirtyKey), state.coreInstalled else {
+                log("refused: needs LXPILOT_HOME with bin/sing-box in it and no system proxy left set by this build")
+                exit(2)
+            }
+            // Nothing here may reach the machine's own setup: no system proxy, no TUN, no service.
+            state.settings.systemProxyEnabled = false
+            state.settings.tunEnabled = false
+            state.settings.useSystemService = false
+            state.settings.engine = .lxd
+            state.settings.wifiRules = []
+            state.settings.wifiDefault = nil
+            state.settings.clashPort = 29090
+            state.settings.mixedPort = 27890
+            state.settings.lxdPort = 29191
+            let config = #"{"outbounds":[{"type":"direct","tag":"direct-out"},{"type":"selector","tag":"proxy","outbounds":["direct-out"]}],"route":{"rules":[{"action":"sniff"}],"final":"proxy"}}"#
+            if state.profiles.isEmpty {
+                do { try await state.addProfile(name: "selftest", url: nil, text: config) } catch { log("profile: \(error.localizedDescription)"); exit(2) }
+            }
+            guard let profile = state.currentProfile ?? state.profiles.first else { log("no profile"); exit(2) }
+            if state.currentProfile == nil { await state.selectProfile(profile) }
+            try? config.write(to: profile.fileURL, atomically: true, encoding: .utf8)
+
+            var failures = 0
+            @MainActor func check(_ what: String, _ ok: Bool, _ detail: String = "") {
+                if !ok { failures += 1 }
+                log("\(ok ? "ok  " : "FAIL") \(what)\(detail.isEmpty ? "" : " — " + detail)")
+            }
+            @MainActor func coreStarts() -> Int {
+                let text = (try? String(contentsOf: Paths.lxdLog(root: false), encoding: .utf8)) ?? ""
+                return text.components(separatedBy: "sing-box started").count - 1
+            }
+            @MainActor func activeText() -> String {
+                state.activeConfig.flatMap { try? ConfigBuilder.serialize($0) }.map { String(decoding: $0, as: UTF8.self) } ?? ""
+            }
+            let before = coreStarts()
+
+            await state.start()
+            check("start", state.isRunning, "\(state.coreState)")
+            check("active config is set after an accepted start", state.activeConfig != nil)
+            check("one core start", coreStarts() - before == 1, "\(coreStarts() - before)")
+            guard state.isRunning else { await finish(1) }
+
+            // A burst of reload requests: the editor, the Wi-Fi mode and the IPv6 watcher all at once.
+            let afterStart = coreStarts()
+            await withTaskGroup(of: Void.self) { group in
+                for _ in 0..<6 { group.addTask { await state.reload() } }
+            }
+            let burst = coreStarts() - afterStart
+            check("six reload requests at once make one or two reloads", (1...2).contains(burst), "\(burst) core starts")
+            check("still running after the burst", state.isRunning)
+
+            // A config the core refuses: it keeps running the old one, and so must we.
+            let good = activeText()
+            let broken = config.replacingOccurrences(of: #"{"action":"sniff"}"#, with: #"{"action":"sniff"},{"domain":["example.org"],"outbound":"no-such-outbound"}"#)
+            try? broken.write(to: profile.fileURL, atomically: true, encoding: .utf8)
+            state.notice = nil
+            let beforeRefusal = coreStarts()
+            await state.reload()
+            check("refused config is reported", state.notice?.kind == .error, state.notice?.text.prefix(80).description ?? "no notice")
+            check("refused config does not become the active one", activeText() == good && !activeText().contains("no-such-outbound"))
+            check("core untouched by the refusal", state.isRunning && coreStarts() == beforeRefusal)
+            try? config.write(to: profile.fileURL, atomically: true, encoding: .utf8)
+            state.notice = nil
+            await state.reload()
+            check("good config applies again", state.isRunning && state.notice == nil)
+
+            // A setting that needs a restart: the reload turns into stop + start.
+            state.settings.mixedPort = 27891
+            await state.reload()
+            check("restart on a changed port", state.isRunning && Ports.inUse(27891) && !Ports.inUse(27890))
+
+            // Stop asked for while a reload is still on its way.
+            let racing = Task { await state.reload() }
+            await state.stop()
+            await racing.value
+            check("stop wins over a reload queued before it", state.coreState == .stopped, "\(state.coreState)")
+            check("nothing is called active after stop", state.activeConfig == nil)
+            check("ports are free", !Ports.inUse(29090) && !Ports.inUse(27891) && !Ports.inUse(29191))
+
+            await state.start()
+            check("starts again", state.isRunning)
+            await state.toggle()
+            check("toggle stops", state.coreState == .stopped)
+
+            log(failures == 0 ? "ALL PASSED" : "\(failures) FAILED")
+            await finish(failures == 0 ? 0 : 1)
+        }
+    }
+
     /// `LXPILOT_SELFTEST_WINDOW=1`: close the window the way the red button does, then bring it back.
     func selfTestWindow() {
         Task { @MainActor in

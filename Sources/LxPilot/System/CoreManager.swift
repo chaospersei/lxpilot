@@ -135,7 +135,7 @@ final class CoreManager {
 
         do {
             try await lxd.apply(config)
-            try? await lxd.start()
+            await ensureStarted(lxd)
             let deadline = Date().addingTimeInterval(30)
             var failure = ""
             while Date() < deadline {
@@ -187,11 +187,19 @@ final class CoreManager {
         }
         try await validateAndStore(config)
         try await lxd.apply(config)
-        try? await lxd.start()
+        await ensureStarted(lxd)
         for _ in 0..<25 {
             if await clash.isAlive() { return }
             try? await Task.sleep(nanoseconds: 300_000_000)
         }
+    }
+
+    /// `apply` brings a running core up on the new config by itself. `start` is for a daemon whose
+    /// core is down — idle after `/admin/stop`, or fatal after a boot that failed. Sent regardless,
+    /// it restarted the core a second time after every apply.
+    private func ensureStarted(_ lxd: LxdClient) async {
+        if let status = try? await lxd.status(), status.state == "started" { return }
+        try? await lxd.start()
     }
 
     // MARK: - Stop

@@ -71,6 +71,10 @@ final class AppState: ObservableObject {
     let core: CoreManager
 
     private var runningSettings: AppSettings?
+    /// Every command to the core goes through here, one at a time. `start`, `stop`, `restart`,
+    /// `reload` and the Wi-Fi rules queue themselves; the `perform…` methods are what runs inside
+    /// a queued job and must never be called from outside one, nor call the queued forms.
+    private let commands = SerialQueue()
     private var pollTask: Task<Void, Never>?
     private var logTask: Task<Void, Never>?
     private var pollFailures = 0
@@ -99,7 +103,7 @@ final class AppState: ObservableObject {
     private var tunHostIPv6: Bool?
     private var hostIPv6ChangedAt: Date?
 
-    private static let proxyDirtyKey = "systemProxyDirty"
+    static let proxyDirtyKey = "systemProxyDirty"
 
     private init() {
         core = CoreManager()
@@ -215,8 +219,9 @@ final class AppState: ObservableObject {
         await refreshVersion()
         await refreshServiceStatus()
         #if DEBUG
-        // The window self-test must leave the core and the system proxy alone.
-        if ProcessInfo.processInfo.environment["LXPILOT_SELFTEST_WINDOW"] == "1" { return }
+        // The self-tests drive the app themselves: no auto-connect, no Wi-Fi rules, no proxy cleanup.
+        let environment = ProcessInfo.processInfo.environment
+        if environment["LXPILOT_SELFTEST_WINDOW"] == "1" || environment["LXPILOT_SELFTEST_CORE"] == "1" { return }
         #endif
         // The path monitor reports once as it starts; with the router known that is not a change.
         wifiRouter = WiFiMonitor.routerFingerprint
@@ -307,6 +312,24 @@ final class AppState: ObservableObject {
     }
 
     func start() async {
+        await commands.run { await self.performStart() }
+    }
+
+    func stop() async {
+        await commands.run { await self.performStop() }
+    }
+
+    func restart() async {
+        await commands.run { await self.performRestart() }
+    }
+
+    /// Pushes the current profile + settings to a running core. Asked for in bursts (the routing
+    /// editor, the Wi-Fi mode, IPv6 coming and going): requests still waiting become one reload.
+    func reload() async {
+        await commands.runCoalesced("reload") { await self.performReload() }
+    }
+
+    private func performStart() async {
         switch coreState {
         case .stopped, .failed: break
         default: return
@@ -324,9 +347,9 @@ final class AppState: ObservableObject {
         coreState = .starting
         let snapshot = settings
         do {
-            let config = try buildConfig(profile: profile, settings: snapshot)
-            try await core.start(config: config, settings: snapshot)
-            runningSettings = snapshot
+            let built = try buildConfig(profile: profile, settings: snapshot)
+            try await core.start(config: built.data, settings: snapshot)
+            accept(built, settings: snapshot)
             coreState = .running
             startedAt = Date()
             await syncWiFiRouting()   // the core restores its last clash mode from the cache file
@@ -338,7 +361,7 @@ final class AppState: ObservableObject {
         }
     }
 
-    func stop() async {
+    private func performStop() async {
         if case .failed = coreState {
             await core.stop()   // a daemon may still be up with a dead core inside
             coreState = .stopped
@@ -352,35 +375,35 @@ final class AppState: ObservableObject {
         endMonitoring()
         await applySystemProxy(false)
         await core.stop()
-        runningSettings = nil
+        forgetRunningConfig()
         coreState = .stopped
     }
 
-    func restart() async {
-        if isRunning { await stop() }
-        await start()
+    private func performRestart() async {
+        if isRunning { await performStop() }
+        await performStart()
     }
 
-    /// Pushes the current profile + settings to a running core.
-    func reload() async {
+    private func performReload() async {
         guard isRunning, let profile = currentProfile, let running = runningSettings else { return }
         var next = settings
         // Privilege is fixed for the lifetime of our own process; the service switches TUN by config.
         if !running.useSystemService { next.tunEnabled = running.tunEnabled }
         if running.hotApply, next.runtimeKey == running.runtimeKey {
             do {
-                let config = try buildConfig(profile: profile, settings: next)
-                try await core.apply(config: config)
-                runningSettings = next
+                let built = try buildConfig(profile: profile, settings: next)
+                try await core.apply(config: built.data)
+                accept(built, settings: next)
                 delays = [:]
                 await refreshProxies()
                 await refreshMode()
                 await syncWiFiRouting()
             } catch {
+                // The daemon keeps the core on the previous config, and so do we.
                 report(error)
             }
         } else {
-            await restart()
+            await performRestart()
         }
     }
 
@@ -390,25 +413,47 @@ final class AppState: ObservableObject {
     private func coreDied(_ message: String) {
         guard coreState == .running else { return }
         endMonitoring()
-        runningSettings = nil
+        forgetRunningConfig()
         coreState = .failed(message)
         showError(message)
         Task {
-            await applySystemProxy(false)
-            await core.stop()
+            // Queued: a start asked for right now must find the old daemon gone.
+            await commands.run {
+                await self.applySystemProxy(false)
+                await self.core.stop()
+            }
         }
     }
 
-    private func buildConfig(profile: Profile, settings: AppSettings) throws -> Data {
+    /// A config as built for the core, kept apart from `activeConfig` until the core takes it.
+    private struct BuiltConfig {
+        let data: Data
+        let json: JSON
+        let hostIPv6: Bool
+    }
+
+    private func buildConfig(profile: Profile, settings: AppSettings) throws -> BuiltConfig {
         guard let text = try? String(contentsOf: profile.fileURL, encoding: .utf8),
               let object = ConfigBuilder.parseJSON(text) else {
             throw AppError("Не удалось прочитать профиль «\(profile.name)» — файл отсутствует или содержит некорректный JSON.")
         }
         let hostIPv6 = hostHasGlobalIPv6()
         let config = ConfigBuilder.overlay(object, settings: settings, hostIPv6: hostIPv6)
-        activeConfig = config
-        tunHostIPv6 = settings.tunEnabled && settings.manageInbounds ? hostIPv6 : nil
-        return try ConfigBuilder.serialize(config)
+        return BuiltConfig(data: try ConfigBuilder.serialize(config), json: config, hostIPv6: hostIPv6)
+    }
+
+    /// The core runs this config now. Until then `activeConfig` keeps describing what it really
+    /// runs: a config the core refused must not become "the current one".
+    private func accept(_ built: BuiltConfig, settings: AppSettings) {
+        activeConfig = built.json
+        runningSettings = settings
+        tunHostIPv6 = settings.tunEnabled && settings.manageInbounds ? built.hostIPv6 : nil
+    }
+
+    private func forgetRunningConfig() {
+        activeConfig = nil
+        runningSettings = nil
+        tunHostIPv6 = nil
     }
 
     // MARK: - Per-app routing
@@ -576,14 +621,18 @@ final class AppState: ObservableObject {
         }
     }
 
+    /// Queued like any other command: a start or stop in flight finishes first, and the rule
+    /// then decides on the settled state with nothing able to slip in between.
     private func applyWiFiRule(_ rule: WiFiRule) async {
-        // A start or stop in flight finishes first; the rule then acts on the settled state.
-        for _ in 0..<120 where isBusy { try? await Task.sleep(nanoseconds: 500_000_000) }
+        await commands.run { await self.performWiFiRule(rule) }
+    }
+
+    private func performWiFiRule(_ rule: WiFiRule) async {
         let time = Date().formatted(date: .omitted, time: .shortened)
         switch rule.action {
         case .disconnect:
             guard isRunning else { return }
-            await stop()
+            await performStop()
             wifiNote = "\(time) — сеть «\(rule.ssid)»: VPN отключён по правилу."
         case .connect:
             switch coreState {
@@ -591,7 +640,7 @@ final class AppState: ObservableObject {
             default: return
             }
             guard coreInstalled, currentProfile != nil else { return }
-            await start()
+            await performStart()
             wifiNote = isRunning ? "\(time) — сеть «\(rule.ssid)»: VPN включён по правилу."
                                  : "\(time) — сеть «\(rule.ssid)»: включить VPN по правилу не удалось."
         }
@@ -647,12 +696,15 @@ final class AppState: ObservableObject {
     /// `mayStart`: the network or its rule has just changed, so a stopped core is started; a mere
     /// re-check after a hint must not undo a manual stop.
     private func applyWiFiRouting(mayStart: Bool) async {
-        for _ in 0..<120 where isBusy { try? await Task.sleep(nanoseconds: 500_000_000) }
+        await commands.run { await self.performWiFiRouting(mayStart: mayStart) }
+    }
+
+    private func performWiFiRouting(mayStart: Bool) async {
         let rule = wifiRule(for: currentSSID)
         let time = Date().formatted(date: .omitted, time: .shortened)
         if let rule, mayStart, !isRunning {
             guard coreInstalled, currentProfile != nil else { return }
-            await start()   // ends with `syncWiFiRouting`
+            await performStart()   // ends with `syncWiFiRouting`
             guard isRunning else {
                 wifiNote = "\(time) — сеть «\(rule.ssid)»: запустить VPN по правилу не удалось."
                 return
