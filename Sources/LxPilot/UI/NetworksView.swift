@@ -1,4 +1,5 @@
 import SwiftUI
+import LxPilotCore
 
 /// Wi-Fi rules: joining a listed network switches the VPN on or off.
 struct NetworksView: View {

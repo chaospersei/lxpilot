@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import LxPilotCore
 
 struct LogsView: View {
     @EnvironmentObject var state: AppState

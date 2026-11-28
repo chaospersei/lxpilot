@@ -1,5 +1,6 @@
 import Charts
 import SwiftUI
+import LxPilotCore
 
 /// What the status item shows on hover: the last five minutes of traffic and the node in use.
 struct StatusPopoverView: View {

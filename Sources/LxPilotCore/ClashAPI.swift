@@ -3,107 +3,112 @@ import Foundation
 // The desktop builds of sing-box-lx keep `with_clash_api`; this is the data plane the UI reads:
 // groups, delays, connections, traffic totals, logs and the Rule/Global/Direct mode.
 
-struct ClashDelay: Decodable {
-    let delay: Int
+package struct ClashDelay: Decodable {
+    package let delay: Int
 }
 
-struct ClashProxyInfo: Decodable {
-    let type: String
-    let now: String?
-    let all: [String]?
-    let history: [ClashDelay]?
+package struct ClashProxyInfo: Decodable {
+    package let type: String
+    package let now: String?
+    package let all: [String]?
+    package let history: [ClashDelay]?
 }
 
-struct ClashProxiesResponse: Decodable {
-    let proxies: [String: ClashProxyInfo]
+package struct ClashProxiesResponse: Decodable {
+    package let proxies: [String: ClashProxyInfo]
 }
 
-struct ClashConfigResponse: Decodable {
-    let mode: String?
-    let modeList: [String]?
+package struct ClashConfigResponse: Decodable {
+    package let mode: String?
+    package let modeList: [String]?
 
-    enum CodingKeys: String, CodingKey {
+    package enum CodingKeys: String, CodingKey {
         case mode
         case modeList = "mode-list"
     }
 }
 
-struct ClashConnectionMeta: Decodable, Equatable {
-    let network: String?
-    let type: String?
-    let sourceIP: String?
-    let sourcePort: String?
-    let destinationIP: String?
-    let destinationPort: String?
-    let host: String?
-    let processPath: String?
+package struct ClashConnectionMeta: Decodable, Equatable {
+    package let network: String?
+    package let type: String?
+    package let sourceIP: String?
+    package let sourcePort: String?
+    package let destinationIP: String?
+    package let destinationPort: String?
+    package let host: String?
+    package let processPath: String?
 }
 
-struct ClashConnection: Decodable, Identifiable, Equatable {
-    let id: String
-    let metadata: ClashConnectionMeta
-    let upload: Int64?
-    let download: Int64?
-    let chains: [String]?
-    let rule: String?
-    let rulePayload: String?
-    let start: String?   // RFC 3339, from the core
+package struct ClashConnection: Decodable, Identifiable, Equatable {
+    package let id: String
+    package let metadata: ClashConnectionMeta
+    package let upload: Int64?
+    package let download: Int64?
+    package let chains: [String]?
+    package let rule: String?
+    package let rulePayload: String?
+    package let start: String?   // RFC 3339, from the core
 
     private static let isoFractional: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f
     }()
     private static let iso = ISO8601DateFormatter()
 
-    var startDate: Date? {
+    package var startDate: Date? {
         guard let start else { return nil }
         return Self.isoFractional.date(from: start) ?? Self.iso.date(from: start)
     }
-    var totalBytes: Int64 { (upload ?? 0) + (download ?? 0) }
+    package var totalBytes: Int64 { (upload ?? 0) + (download ?? 0) }
 
     /// The domain when the core knows it, the address otherwise.
-    var hostOnly: String { (metadata.host?.isEmpty == false ? metadata.host : metadata.destinationIP) ?? "—" }
-    var portSuffix: String {
+    package var hostOnly: String { (metadata.host?.isEmpty == false ? metadata.host : metadata.destinationIP) ?? "—" }
+    package var portSuffix: String {
         guard let port = metadata.destinationPort, !port.isEmpty else { return "" }
         return ":\(port)"
     }
     /// An IPv6 address is bracketed before a port, or the two cannot be told apart.
-    var hostLabel: String { hostOnly.contains(":") && !portSuffix.isEmpty ? "[\(hostOnly)]" : hostOnly }
-    var hostText: String { hostLabel + portSuffix }
-    var networkText: String { (metadata.network ?? "").uppercased() }
-    var chainText: String { (chains ?? []).reversed().joined(separator: " → ") }
-    var ruleText: String {
+    package var hostLabel: String { hostOnly.contains(":") && !portSuffix.isEmpty ? "[\(hostOnly)]" : hostOnly }
+    package var hostText: String { hostLabel + portSuffix }
+    package var networkText: String { (metadata.network ?? "").uppercased() }
+    package var chainText: String { (chains ?? []).reversed().joined(separator: " → ") }
+    package var ruleText: String {
         let r = rule ?? ""
         if let payload = rulePayload, !payload.isEmpty { return "\(r) (\(payload))" }
         return r
     }
-    var processText: String {
+    package var processText: String {
         guard let path = metadata.processPath, !path.isEmpty else { return "" }
         return (path as NSString).lastPathComponent
     }
 }
 
-struct ClashConnectionsResponse: Decodable {
-    let downloadTotal: Int64
-    let uploadTotal: Int64
-    let connections: [ClashConnection]?
-    let memory: Int64?
+package struct ClashConnectionsResponse: Decodable {
+    package let downloadTotal: Int64
+    package let uploadTotal: Int64
+    package let connections: [ClashConnection]?
+    package let memory: Int64?
 }
 
-struct ClashLog: Decodable {
-    let type: String
-    let payload: String
+package struct ClashLog: Decodable {
+    package let type: String
+    package let payload: String
 }
 
 private struct ClashMessage: Decodable {
     let message: String?
 }
 
-struct ClashAPI {
-    let port: Int
-    let secret: String
+package struct ClashAPI {
+    package let port: Int
+    package let secret: String
+
+    package init(port: Int, secret: String) {
+        self.port = port
+        self.secret = secret
+    }
 
     /// Loopback only: never route these requests through the system proxy we may have just set.
-    static let session: URLSession = {
+    package static let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
         config.connectionProxyDictionary = [:]
         config.timeoutIntervalForRequest = 10
@@ -111,7 +116,7 @@ struct ClashAPI {
         return URLSession(configuration: config)
     }()
 
-    static func encode(_ value: String) -> String {
+    package static func encode(_ value: String) -> String {
         var allowed = CharacterSet.alphanumerics
         allowed.insert(charactersIn: "-._~")
         return value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value
@@ -144,33 +149,33 @@ struct ClashAPI {
         return data
     }
 
-    func isAlive() async -> Bool {
+    package func isAlive() async -> Bool {
         (try? await send("/version", timeout: 2)) != nil
     }
 
     /// Something answers HTTP on the port, ours or not: a foreign core rejects our secret with 401,
     /// which `isAlive` would report as "nobody there".
-    func reachable() async -> Bool {
+    package func reachable() async -> Bool {
         guard let request = try? makeRequest("/version", timeout: 2),
               let (_, response) = try? await ClashAPI.session.data(for: request) else { return false }
         return response is HTTPURLResponse
     }
 
-    func proxies() async throws -> ClashProxiesResponse {
+    package func proxies() async throws -> ClashProxiesResponse {
         try JSONDecoder().decode(ClashProxiesResponse.self, from: try await send("/proxies"))
     }
 
-    func config() async throws -> ClashConfigResponse {
+    package func config() async throws -> ClashConfigResponse {
         try JSONDecoder().decode(ClashConfigResponse.self, from: try await send("/configs"))
     }
 
-    func setMode(_ mode: String) async throws {
+    package func setMode(_ mode: String) async throws {
         let body = try JSONSerialization.data(withJSONObject: ["mode": mode])
         try await send("/configs", method: "PATCH", body: body)
     }
 
     /// Blocking variant for the quit path, where nothing can be awaited.
-    func setModeSync(_ mode: String) {
+    package func setModeSync(_ mode: String) {
         guard let body = try? JSONSerialization.data(withJSONObject: ["mode": mode]),
               let request = try? makeRequest("/configs", method: "PATCH", body: body, timeout: 2) else { return }
         let done = DispatchSemaphore(value: 0)
@@ -178,38 +183,38 @@ struct ClashAPI {
         _ = done.wait(timeout: .now() + 3)
     }
 
-    func select(group: String, proxy: String) async throws {
+    package func select(group: String, proxy: String) async throws {
         let body = try JSONSerialization.data(withJSONObject: ["name": proxy])
         try await send("/proxies/\(ClashAPI.encode(group))", method: "PUT", body: body)
     }
 
     /// Tests every member of a group; returns tag → delay in ms for the ones that answered.
-    func groupDelay(_ group: String, url: String, timeoutMs: Int = 5000) async throws -> [String: Int] {
+    package func groupDelay(_ group: String, url: String, timeoutMs: Int = 5000) async throws -> [String: Int] {
         let path = "/group/\(ClashAPI.encode(group))/delay?url=\(ClashAPI.encode(url))&timeout=\(timeoutMs)"
         let data = try await send(path, timeout: 40)
         return try JSONDecoder().decode([String: Int].self, from: data)
     }
 
-    func proxyDelay(_ proxy: String, url: String, timeoutMs: Int = 5000) async throws -> Int {
+    package func proxyDelay(_ proxy: String, url: String, timeoutMs: Int = 5000) async throws -> Int {
         let path = "/proxies/\(ClashAPI.encode(proxy))/delay?url=\(ClashAPI.encode(url))&timeout=\(timeoutMs)"
         let data = try await send(path, timeout: 20)
         return try JSONDecoder().decode(ClashDelay.self, from: data).delay
     }
 
-    func connections() async throws -> ClashConnectionsResponse {
+    package func connections() async throws -> ClashConnectionsResponse {
         try JSONDecoder().decode(ClashConnectionsResponse.self, from: try await send("/connections"))
     }
 
-    func closeConnection(_ id: String) async throws {
+    package func closeConnection(_ id: String) async throws {
         try await send("/connections/\(ClashAPI.encode(id))", method: "DELETE")
     }
 
-    func closeAllConnections() async throws {
+    package func closeAllConnections() async throws {
         try await send("/connections", method: "DELETE")
     }
 
     /// Long-lived stream of the core's log (one JSON object per line).
-    func logLines(level: String) -> AsyncThrowingStream<ClashLog, Error> {
+    package func logLines(level: String) -> AsyncThrowingStream<ClashLog, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {

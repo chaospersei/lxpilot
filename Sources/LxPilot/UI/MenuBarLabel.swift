@@ -1,4 +1,5 @@
 import AppKit
+import LxPilotCore
 
 /// The app icon as an image: from the bundle, or from the source tree when run as a bare
 /// SwiftPM binary (`swift run`).
@@ -150,17 +151,5 @@ enum MenuBarRenderer {
             NSColor.labelColor.setFill()
             NSBezierPath(rect: NSRect(x: x, y: y, width: barWidth, height: min(CGFloat(filled), rowHeight))).fill()
         }
-    }
-
-    /// Short fixed-width form for the menu bar: "0 KB/s", "7.3 KB/s", "742 KB/s", "9.8 MB/s", "125 MB/s".
-    /// Tenths only below 10; idle traffic is reported in KB/s rather than bytes to keep the column calm.
-    static func compactSpeed(_ bytesPerSecond: Double) -> String {
-        let kb = max(bytesPerSecond, 0) / 1024
-        if kb == 0 { return "0 KB/s" }
-        if kb < 1000 { return (kb < 10 ? String(format: "%.1f", kb) : String(format: "%.0f", kb)) + " KB/s" }
-        let mb = kb / 1024
-        if mb < 1000 { return (mb < 10 ? String(format: "%.1f", mb) : String(format: "%.0f", mb)) + " MB/s" }
-        let gb = mb / 1024
-        return (gb < 10 ? String(format: "%.1f", gb) : String(format: "%.0f", gb)) + " GB/s"
     }
 }

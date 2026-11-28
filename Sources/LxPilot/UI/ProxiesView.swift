@@ -1,4 +1,5 @@
 import SwiftUI
+import LxPilotCore
 
 struct ProxiesView: View {
     @EnvironmentObject var state: AppState

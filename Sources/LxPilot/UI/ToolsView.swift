@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import ServiceManagement
+import LxPilotCore
 
 struct ToolsView: View {
     @EnvironmentObject var state: AppState

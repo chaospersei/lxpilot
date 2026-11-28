@@ -1,4 +1,5 @@
 import SwiftUI
+import LxPilotCore
 
 /// Per-second numbers from the core. Only the dashboard, the connections page and the menu bar
 /// observe this object, so the tick leaves the rest of the window alone.

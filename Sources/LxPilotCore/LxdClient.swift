@@ -4,25 +4,25 @@ import Security
 // Admin REST of `sing-box lxd` (docs-lx/lxd-daemon.md §10). The app runs the daemon in plain
 // loopback mode (`tls: false` + Bearer secret in daemon.json), so stdlib HTTP is enough.
 
-struct LxdStatus {
-    let state: String        // idle | started | fatal ("" when the field was not recognised)
-    let lastError: String
+package struct LxdStatus {
+    package let state: String        // idle | started | fatal ("" when the field was not recognised)
+    package let lastError: String
 }
 
-struct LxdStats {
-    let uplinkTotal: Int64
-    let downlinkTotal: Int64
-    let connections: Int
-    let coreUptimeSeconds: Double
+package struct LxdStats {
+    package let uplinkTotal: Int64
+    package let downlinkTotal: Int64
+    package let connections: Int
+    package let coreUptimeSeconds: Double
 }
 
-struct LxdClient {
-    let baseURL: URL
-    let secret: String
-    let session: URLSession
+package struct LxdClient {
+    package let baseURL: URL
+    package let secret: String
+    package let session: URLSession
 
     /// Our own daemon on loopback: plain HTTP, Bearer secret from daemon.json that we wrote.
-    init(port: Int, secret: String) {
+    package init(port: Int, secret: String) {
         baseURL = URL(string: "http://127.0.0.1:\(port)")!
         self.secret = secret
         session = ClashAPI.session
@@ -30,7 +30,7 @@ struct LxdClient {
 
     /// The system service: TLS pinned to the server certificate, our enrolled client certificate.
     @MainActor
-    init(address: String, fingerprint: String, identity: SecIdentity) {
+    package init(address: String, fingerprint: String, identity: SecIdentity) {
         baseURL = URL(string: "https://\(address)") ?? URL(string: "https://127.0.0.1:19091")!
         secret = ""
         session = PinnedSessions.session(fingerprint: fingerprint, identity: identity)
@@ -55,31 +55,31 @@ struct LxdClient {
     }
 
     /// POST /admin/stop: the core goes down, the daemon stays.
-    func stop() async throws {
+    package func stop() async throws {
         let (code, _) = try await send("POST", "/admin/stop", timeout: 30)
         guard code == 200 else { throw AppError("lxd /admin/stop: HTTP \(code)") }
     }
 
     /// For applicationWillTerminate, where nothing async can be awaited.
-    func stopSync() {
+    package func stopSync() {
         guard let request = try? makeRequest("POST", "/admin/stop", body: nil, timeout: 8) else { return }
         let done = DispatchSemaphore(value: 0)
         session.dataTask(with: request) { _, _, _ in done.signal() }.resume()
         _ = done.wait(timeout: .now() + 9)
     }
 
-    func isAlive() async -> Bool {
+    package func isAlive() async -> Bool {
         guard let (code, _) = try? await send("GET", "/admin/status", timeout: 2) else { return false }
         return code == 200
     }
 
     /// Something answers HTTP on the port, ours or not (a foreign daemon replies 401 to our secret).
-    func reachable() async -> Bool {
+    package func reachable() async -> Bool {
         guard let (code, _) = try? await send("GET", "/admin/status", timeout: 2) else { return false }
         return code != 0
     }
 
-    func status() async throws -> LxdStatus {
+    package func status() async throws -> LxdStatus {
         let (code, data) = try await send("GET", "/admin/status", timeout: 3)
         guard code == 200, let object = (try? JSONSerialization.jsonObject(with: data)) as? JSON else {
             throw AppError("lxd /admin/status: HTTP \(code)")
@@ -91,7 +91,7 @@ struct LxdClient {
 
     /// POST /admin/apply — 200 `{"applied":true,"active_sha256":…}` / 422 invalid / 500 failed (the daemon
     /// rolls back to last-good itself). Error bodies are JSON `{"applied":false,"error":"…","rolled_back":bool}`.
-    func apply(_ config: Data) async throws {
+    package func apply(_ config: Data) async throws {
         let (code, data) = try await send("POST", "/admin/apply", body: config, timeout: 90)
         guard code == 200 else {
             let raw = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -105,7 +105,7 @@ struct LxdClient {
     }
 
     /// GET /admin/stats: traffic totals and the connection count without the connection list.
-    func stats() async throws -> LxdStats {
+    package func stats() async throws -> LxdStats {
         let (code, data) = try await send("GET", "/admin/stats", timeout: 3)
         guard code == 200, let object = (try? JSONSerialization.jsonObject(with: data)) as? JSON else {
             throw AppError("lxd /admin/stats: HTTP \(code)")
@@ -122,7 +122,7 @@ struct LxdClient {
     }
 
     /// GET /admin/info → the daemon's pid (the core runs inside it).
-    func pid() async throws -> Int32 {
+    package func pid() async throws -> Int32 {
         let (code, data) = try await send("GET", "/admin/info", timeout: 3)
         guard code == 200, let object = (try? JSONSerialization.jsonObject(with: data)) as? JSON,
               let pid = (object["pid"] as? NSNumber)?.int32Value else {
@@ -131,11 +131,11 @@ struct LxdClient {
         return pid
     }
 
-    func start() async throws {
+    package func start() async throws {
         _ = try await send("POST", "/admin/start", timeout: 60)
     }
 
-    func logTail(_ lines: Int = 60) async -> String {
+    package func logTail(_ lines: Int = 60) async -> String {
         guard let (code, data) = try? await send("GET", "/admin/logs?tail=\(lines)", timeout: 3), code == 200 else { return "" }
         return stripANSI(String(data: data, encoding: .utf8) ?? "")
     }

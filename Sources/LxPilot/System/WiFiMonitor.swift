@@ -2,6 +2,7 @@ import CoreWLAN
 import SystemConfiguration
 import Foundation
 import Network
+import LxPilotCore
 
 /// Tells which Wi-Fi network the Mac is on and when that may have changed.
 ///

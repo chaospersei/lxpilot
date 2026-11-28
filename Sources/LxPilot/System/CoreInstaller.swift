@@ -1,5 +1,6 @@
 import Foundation
 import CryptoKit
+import LxPilotCore
 
 /// Downloads the latest stable sing-box-lx release for this Mac and verifies it against SHA256SUMS.
 enum CoreInstaller {
@@ -77,16 +78,7 @@ enum CoreInstaller {
         let tar = await Shell.run("/usr/bin/tar", ["-xzf", archive.path, "-C", unpack.path])
         guard tar.ok else { throw AppError("Не удалось распаковать архив: \(tar.combined)") }
 
-        var binary: URL?
-        if let walker = fm.enumerator(at: unpack, includingPropertiesForKeys: nil) {
-            for case let url as URL in walker where url.lastPathComponent == "sing-box" {
-                var isDirectory: ObjCBool = false
-                if fm.fileExists(atPath: url.path, isDirectory: &isDirectory), !isDirectory.boolValue {
-                    binary = url
-                    break
-                }
-            }
-        }
+        let binary = CoreInstaller.findBinary(in: unpack)
         guard let binary else { throw AppError("В архиве не найден файл sing-box.") }
         try install(from: binary)
         return release.tag_name
@@ -100,5 +92,17 @@ enum CoreInstaller {
         try fm.copyItem(at: source, to: target)
         try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: target.path)
         Shell.runSync("/usr/bin/xattr", ["-d", "com.apple.quarantine", target.path])
+    }
+
+    /// The `sing-box` file inside an unpacked release. Synchronous on purpose: a directory
+    /// enumerator may not be iterated from an async function.
+    private static func findBinary(in directory: URL) -> URL? {
+        let fm = FileManager.default
+        guard let walker = fm.enumerator(at: directory, includingPropertiesForKeys: nil) else { return nil }
+        for case let url as URL in walker where url.lastPathComponent == "sing-box" {
+            var isDirectory: ObjCBool = false
+            if fm.fileExists(atPath: url.path, isDirectory: &isDirectory), !isDirectory.boolValue { return url }
+        }
+        return nil
     }
 }

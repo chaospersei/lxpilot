@@ -2,10 +2,10 @@ import Foundation
 
 /// Share-link → sing-box outbound mapping (a consumer-side job: the core only takes config JSON).
 /// Supported: vless, trojan, ss, hysteria2/hy2; transports tcp, ws, grpc, httpupgrade, http, xhttp.
-enum ShareLinks {
-    static let reservedTags: Set<String> = ["proxy", "auto", "direct"]
+package enum ShareLinks {
+    package static let reservedTags: Set<String> = ["proxy", "auto", "direct"]
 
-    static func parseAll(_ text: String) -> [JSON] {
+    package static func parseAll(_ text: String) -> [JSON] {
         var body = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if !body.contains("://"), let decoded = decodeBase64(body) { body = decoded }
 
@@ -29,7 +29,7 @@ enum ShareLinks {
         return result
     }
 
-    static func decodeBase64(_ value: String) -> String? {
+    package static func decodeBase64(_ value: String) -> String? {
         var text = value.components(separatedBy: .whitespacesAndNewlines).joined()
             .replacingOccurrences(of: "-", with: "+")
             .replacingOccurrences(of: "_", with: "/")
@@ -38,7 +38,7 @@ enum ShareLinks {
         return String(data: data, encoding: .utf8)
     }
 
-    static func parse(_ line: String) -> JSON? {
+    package static func parse(_ line: String) -> JSON? {
         guard let schemeRange = line.range(of: "://") else { return nil }
         let scheme = line[..<schemeRange.lowerBound].lowercased()
         var rest = String(line[schemeRange.upperBound...])

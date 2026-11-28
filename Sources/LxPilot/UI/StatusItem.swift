@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import SwiftUI
+import LxPilotCore
 
 /// The menu bar item, done in AppKit: a left click shows or hides the window, a right click (or
 /// control-click) opens the menu. MenuBarExtra cannot tell clicks apart, and the app has no Dock

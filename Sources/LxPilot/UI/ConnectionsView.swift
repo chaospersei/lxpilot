@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import LxPilotCore
 
 /// One table row: the connection plus what the page works out for it. Everything a column sorts
 /// by is stored, not computed: a sort reads each key thousands of times.
@@ -145,52 +146,25 @@ struct ConnectionsView: View {
         return items
     }
 
-    /// Same order as `items.sorted(using: sort)`, several times cheaper: the keys are taken out
-    /// once and plain indices are sorted. Sorting the rows themselves through `KeyPathComparator`
-    /// spent most of its time copying rows and reading key paths — 0.1 s for 3000 rows, every second.
+    /// Same order as `items.sorted(using: sort)`, several times cheaper (`KeyedSort`). The column
+    /// clicked last decides, the one before it breaks its ties; older clicks no longer matter
+    /// enough to pay for. The core lists connections in no fixed order, so rows equal in both
+    /// columns fall back to their id — otherwise they would trade places on every poll.
     static func sorted(_ items: [ConnectionRow], by sort: [KeyPathComparator<ConnectionRow>]) -> [ConnectionRow] {
         guard !sort.isEmpty, items.count > 1 else { return items }
-        typealias Level = (Int, Int) -> ComparisonResult
-        func numbers(_ value: (ConnectionRow) -> Double, _ forward: Bool) -> Level {
-            let keys = items.map(value)
-            return { a, b in
-                keys[a] == keys[b] ? .orderedSame : ((keys[a] < keys[b]) == forward ? .orderedAscending : .orderedDescending)
-            }
-        }
-        func texts(_ value: (ConnectionRow) -> String, _ forward: Bool) -> Level {
-            let keys = items.map(value)
-            return { a, b in
-                let result = keys[a].localizedStandardCompare(keys[b])
-                if result == .orderedSame || forward { return result }
-                return result == .orderedAscending ? .orderedDescending : .orderedAscending
-            }
-        }
-        // The column clicked last decides, the one before it breaks its ties; older clicks no
-        // longer matter enough to pay for.
-        let levels: [Level] = sort.prefix(2).map { comparator in
+        let levels: [KeyedSort.Level] = sort.prefix(2).map { comparator in
             let forward = comparator.order == .forward
             switch comparator.keyPath {
-            case \ConnectionRow.rate: return numbers({ $0.rate }, forward)
-            case \ConnectionRow.startStamp: return numbers({ $0.startStamp }, forward)
-            case \ConnectionRow.totalBytes: return numbers({ Double($0.totalBytes) }, forward)
-            case \ConnectionRow.appName: return texts({ $0.appName }, forward)
-            case \ConnectionRow.exit: return texts({ $0.exit }, forward)
-            case \ConnectionRow.ruleText: return texts({ $0.ruleText }, forward)
-            default: return texts({ $0.hostText }, forward)
+            case \ConnectionRow.rate: return KeyedSort.numbers(items.map(\.rate), forward: forward)
+            case \ConnectionRow.startStamp: return KeyedSort.numbers(items.map(\.startStamp), forward: forward)
+            case \ConnectionRow.totalBytes: return KeyedSort.numbers(items.map { Double($0.totalBytes) }, forward: forward)
+            case \ConnectionRow.appName: return KeyedSort.texts(items.map(\.appName), forward: forward)
+            case \ConnectionRow.exit: return KeyedSort.texts(items.map(\.exit), forward: forward)
+            case \ConnectionRow.ruleText: return KeyedSort.texts(items.map(\.ruleText), forward: forward)
+            default: return KeyedSort.texts(items.map(\.hostText), forward: forward)
             }
         }
-        // The core lists connections in no fixed order, so rows equal in the sorted columns would
-        // trade places on every poll without a last word.
-        let ids = items.map(\.connectionID)
-        var order = Array(items.indices)
-        order.sort { a, b in
-            for level in levels {
-                let result = level(a, b)
-                if result != .orderedSame { return result == .orderedAscending }
-            }
-            return ids[a] < ids[b]
-        }
-        return order.map { items[$0] }
+        return KeyedSort.order(levels: levels, ids: items.map(\.connectionID)).map { items[$0] }
     }
 
     /// The selection is kept by connection and shown by place, so it follows a connection as the

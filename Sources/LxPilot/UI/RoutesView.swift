@@ -1,4 +1,5 @@
 import SwiftUI
+import LxPilotCore
 
 /// Routing editor: the common group plus switchable scenarios. Every scenario becomes a `clash_mode`
 /// of the core and shows up in the mode card; edits are applied to the running core after a pause.

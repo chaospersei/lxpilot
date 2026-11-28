@@ -1,4 +1,5 @@
 import AppKit
+import LxPilotCore
 
 /// Puts the close / minimise / zoom buttons in the top centre of the navigation rail, Telegram
 /// style. The title bar zone is made 48 pt tall so the buttons keep their hover and hit area, and

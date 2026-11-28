@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import LxPilotCore
 
 struct ProfilesView: View {
     @EnvironmentObject var state: AppState

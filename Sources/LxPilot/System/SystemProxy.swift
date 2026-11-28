@@ -1,4 +1,5 @@
 import Foundation
+import LxPilotCore
 
 /// macOS system proxy via `networksetup`, applied to every enabled network service.
 enum SystemProxy {

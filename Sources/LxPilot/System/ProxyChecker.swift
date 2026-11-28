@@ -1,4 +1,5 @@
 import Foundation
+import LxPilotCore
 
 /// Measures what an application actually gets: a fresh HTTPS request through our mixed inbound,
 /// so the number includes the proxy handshake, the tunnel and the remote TLS handshake.

@@ -1,4 +1,5 @@
 import Foundation
+import LxPilotCore
 
 /// Owns the sing-box-lx process.
 ///

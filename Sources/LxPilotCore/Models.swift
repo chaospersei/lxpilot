@@ -1,9 +1,9 @@
-import SwiftUI
+import Foundation
 
-enum Engine: String, Codable, CaseIterable, Identifiable {
+package enum Engine: String, Codable, CaseIterable, Identifiable {
     case lxd, classic
-    var id: String { rawValue }
-    var title: String {
+    package var id: String { rawValue }
+    package var title: String {
         switch self {
         case .lxd: return "Демон lxd — смена конфига без перезапуска"
         case .classic: return "Классический sing-box run"
@@ -11,29 +11,22 @@ enum Engine: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-enum AppearanceMode: String, Codable, CaseIterable, Identifiable {
+package enum AppearanceMode: String, Codable, CaseIterable, Identifiable {
     case system, light, dark
-    var id: String { rawValue }
-    var title: String {
+    package var id: String { rawValue }
+    package var title: String {
         switch self {
         case .system: return "Как в системе"
         case .light: return "Светлая"
         case .dark: return "Тёмная"
         }
     }
-    var colorScheme: ColorScheme? {
-        switch self {
-        case .system: return nil
-        case .light: return .light
-        case .dark: return .dark
-        }
-    }
 }
 
-enum MenuBarStyle: String, Codable, CaseIterable, Identifiable {
+package enum MenuBarStyle: String, Codable, CaseIterable, Identifiable {
     case icon, speed, speedGraph
-    var id: String { rawValue }
-    var title: String {
+    package var id: String { rawValue }
+    package var title: String {
         switch self {
         case .icon: return "Только значок"
         case .speed: return "Скорость"
@@ -42,27 +35,16 @@ enum MenuBarStyle: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-enum AccentChoice: String, Codable, CaseIterable, Identifiable {
+package enum AccentChoice: String, Codable, CaseIterable, Identifiable {
     case indigo, blue, teal, green, orange, pink, purple
-    var id: String { rawValue }
-    var color: Color {
-        switch self {
-        case .indigo: return .indigo
-        case .blue: return .blue
-        case .teal: return .teal
-        case .green: return .green
-        case .orange: return .orange
-        case .pink: return .pink
-        case .purple: return .purple
-        }
-    }
+    package var id: String { rawValue }
 }
 
 /// Forced route for one application's traffic.
-enum AppRouteMode: String, Codable, CaseIterable, Identifiable {
+package enum AppRouteMode: String, Codable, CaseIterable, Identifiable {
     case proxy, direct
-    var id: String { rawValue }
-    var title: String {
+    package var id: String { rawValue }
+    package var title: String {
         switch self {
         case .proxy: return "Через прокси"
         case .direct: return "Напрямую"
@@ -71,19 +53,24 @@ enum AppRouteMode: String, Codable, CaseIterable, Identifiable {
 }
 
 /// A message for the banner at the top of the window.
-struct Notice: Equatable, Identifiable {
-    enum Kind { case error, info }
-    let id = UUID()
-    var text: String
-    var kind: Kind
+package struct Notice: Equatable, Identifiable {
+    package enum Kind { case error, info }
+    package let id = UUID()
+    package var text: String
+    package var kind: Kind
+
+    package init(text: String, kind: Kind) {
+        self.text = text
+        self.kind = kind
+    }
 }
 
 /// What joining a Wi-Fi network does to the VPN.
-enum WiFiAction: String, Codable, CaseIterable, Identifiable {
+package enum WiFiAction: String, Codable, CaseIterable, Identifiable {
     case connect, disconnect
-    var id: String { rawValue }
-    var title: String { title(in: .power) }
-    func title(in mode: WiFiMode) -> String {
+    package var id: String { rawValue }
+    package var title: String { title(in: .power) }
+    package func title(in mode: WiFiMode) -> String {
         switch (self, mode) {
         case (.connect, .power): return "Включать VPN"
         case (.disconnect, .power): return "Отключать VPN"
@@ -94,10 +81,10 @@ enum WiFiAction: String, Codable, CaseIterable, Identifiable {
 }
 
 /// How the Wi-Fi rules act: by starting and stopping the core, or by rerouting a core that stays up.
-enum WiFiMode: String, Codable, CaseIterable, Identifiable {
+package enum WiFiMode: String, Codable, CaseIterable, Identifiable {
     case power, routing
-    var id: String { rawValue }
-    var title: String {
+    package var id: String { rawValue }
+    package var title: String {
         switch self {
         case .power: return "Отключать VPN"
         case .routing: return "Переключать маршрутизацию"
@@ -106,34 +93,50 @@ enum WiFiMode: String, Codable, CaseIterable, Identifiable {
 }
 
 /// A rule for one Wi-Fi network, matched by its exact name.
-struct WiFiRule: Codable, Identifiable, Equatable {
-    var id = UUID()
-    var ssid: String
-    var action: WiFiAction = .disconnect
-    var enabled = true
+package struct WiFiRule: Codable, Identifiable, Equatable {
+    package var id = UUID()
+    package var ssid: String
+    package var action: WiFiAction = .disconnect
+    package var enabled = true
+
+    package init(id: UUID = UUID(), ssid: String, action: WiFiAction = .disconnect, enabled: Bool = true) {
+        self.id = id
+        self.ssid = ssid
+        self.action = action
+        self.enabled = enabled
+    }
 }
 
 /// An application whose connections are routed by a rule placed ahead of the profile's own rules.
-struct AppRule: Codable, Identifiable, Equatable {
-    var id = UUID()
-    var name: String
+package struct AppRule: Codable, Identifiable, Equatable {
+    package var id = UUID()
+    package var name: String
     /// `/Applications/X.app` — every process inside the bundle matches — or a bare executable path.
-    var path: String
-    var bundleID: String?
-    var mode: AppRouteMode = .proxy
-    var enabled = true
+    package var path: String
+    package var bundleID: String?
+    package var mode: AppRouteMode = .proxy
+    package var enabled = true
 
-    var isBundle: Bool { path.hasSuffix(".app") }
+    package init(id: UUID = UUID(), name: String, path: String, bundleID: String? = nil, mode: AppRouteMode = .proxy, enabled: Bool = true) {
+        self.id = id
+        self.name = name
+        self.path = path
+        self.bundleID = bundleID
+        self.mode = mode
+        self.enabled = enabled
+    }
+
+    package var isBundle: Bool { path.hasSuffix(".app") }
 }
 
 // MARK: - Routing editor
 
 /// What a routing rule matches on; `key` is the sing-box rule field.
-enum RouteMatch: String, Codable, CaseIterable, Identifiable {
+package enum RouteMatch: String, Codable, CaseIterable, Identifiable {
     case domainSuffix, domainKeyword, domainFull, domainRegex, ipCIDR, ruleSet, port, sniffedProtocol
-    var id: String { rawValue }
+    package var id: String { rawValue }
 
-    var title: String {
+    package var title: String {
         switch self {
         case .domainSuffix: return "Домен и поддомены"
         case .domainKeyword: return "Домен содержит"
@@ -146,7 +149,7 @@ enum RouteMatch: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    var key: String {
+    package var key: String {
         switch self {
         case .domainSuffix: return "domain_suffix"
         case .domainKeyword: return "domain_keyword"
@@ -159,7 +162,7 @@ enum RouteMatch: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    var placeholder: String {
+    package var placeholder: String {
         switch self {
         case .domainSuffix: return "youtube.com, googlevideo.com"
         case .domainKeyword: return "google, telegram"
@@ -174,11 +177,11 @@ enum RouteMatch: String, Codable, CaseIterable, Identifiable {
 }
 
 /// Where matched traffic goes. `outbound` is a tag from the profile (node or group).
-enum RouteTarget: Codable, Equatable, Hashable {
+package enum RouteTarget: Codable, Equatable, Hashable {
     case proxy, direct, block
     case outbound(String)
 
-    var title: String {
+    package var title: String {
         switch self {
         case .proxy: return "Через прокси"
         case .direct: return "Напрямую"
@@ -188,57 +191,87 @@ enum RouteTarget: Codable, Equatable, Hashable {
     }
 }
 
-struct RouteRule: Codable, Identifiable, Equatable {
-    var id = UUID()
-    var match: RouteMatch = .domainSuffix
-    var values: [String] = []
-    var target: RouteTarget = .proxy
-    var enabled = true
+package struct RouteRule: Codable, Identifiable, Equatable {
+    package var id = UUID()
+    package var match: RouteMatch = .domainSuffix
+    package var values: [String] = []
+    package var target: RouteTarget = .proxy
+    package var enabled = true
+
+    package init(id: UUID = UUID(), match: RouteMatch = .domainSuffix, values: [String] = [], target: RouteTarget = .proxy, enabled: Bool = true) {
+        self.id = id
+        self.match = match
+        self.values = values
+        self.target = target
+        self.enabled = enabled
+    }
 }
 
 /// A switchable group of rules: becomes a `clash_mode` of the core and a choice in the mode card.
 /// The common group (`isCommon`) has no mode: its rules apply always.
-struct RouteScenario: Codable, Identifiable, Equatable {
-    var id = UUID()
-    var name: String
-    var enabled = true
-    var rules: [RouteRule] = []
+package struct RouteScenario: Codable, Identifiable, Equatable {
+    package var id = UUID()
+    package var name: String
+    package var enabled = true
+    package var rules: [RouteRule] = []
     /// Where everything else goes while this scenario is selected; ignored for the common group.
-    var fallback: RouteTarget = .proxy
-    var isCommon = false
+    package var fallback: RouteTarget = .proxy
+    package var isCommon = false
+
+    package init(id: UUID = UUID(), name: String, enabled: Bool = true, rules: [RouteRule] = [], fallback: RouteTarget = .proxy, isCommon: Bool = false) {
+        self.id = id
+        self.name = name
+        self.enabled = enabled
+        self.rules = rules
+        self.fallback = fallback
+        self.isCommon = isCommon
+    }
 }
 
 /// A remote rule-set the editor may reference in addition to the ones the profile defines.
-struct RuleSetSource: Codable, Identifiable, Equatable {
-    var id = UUID()
-    var tag: String
-    var url: String
-    var format = "binary"   // binary (.srs) | source (.json)
-    var enabled = true
+package struct RuleSetSource: Codable, Identifiable, Equatable {
+    package var id = UUID()
+    package var tag: String
+    package var url: String
+    package var format = "binary"   // binary (.srs) | source (.json)
+    package var enabled = true
+
+    package init(id: UUID = UUID(), tag: String, url: String, format: String = "binary", enabled: Bool = true) {
+        self.id = id
+        self.tag = tag
+        self.url = url
+        self.format = format
+        self.enabled = enabled
+    }
 }
 
 /// What the TUN interface leaves alone: these addresses keep the Mac's own routes, so their traffic
 /// never reaches the core — no rules, no scenarios, no proxy.
-struct TunExclusions: Codable, Equatable {
+package struct TunExclusions: Codable, Equatable {
     /// Rule-set tags; the core takes the IP ranges out of them (`route_exclude_address_set`).
-    var ruleSets: [String] = []
+    package var ruleSets: [String] = []
     /// Addresses and CIDR blocks (`route_exclude_address`).
-    var addresses: [String] = []
+    package var addresses: [String] = []
 
-    var isEmpty: Bool { ruleSets.isEmpty && addresses.isEmpty }
+    package init(ruleSets: [String] = [], addresses: [String] = []) {
+        self.ruleSets = ruleSets
+        self.addresses = addresses
+    }
+
+    package var isEmpty: Bool { ruleSets.isEmpty && addresses.isEmpty }
 }
 
-struct RoutingConfig: Codable, Equatable {
-    var scenarios: [RouteScenario] = [RouteScenario(name: "Общие правила", isCommon: true)]
-    var ruleSets: [RuleSetSource] = []
-    var tunExclude = TunExclusions()
+package struct RoutingConfig: Codable, Equatable {
+    package var scenarios: [RouteScenario] = [RouteScenario(name: "Общие правила", isCommon: true)]
+    package var ruleSets: [RuleSetSource] = []
+    package var tunExclude = TunExclusions()
     /// After an import: the profile rules the editor can express are dropped from the config the core
     /// gets, so the editor's copies are the only ones and edits there take effect.
-    var replaceProfileRules = false
+    package var replaceProfileRules = false
 
-    init() {}
+    package init() {}
 
-    init(from decoder: Decoder) throws {
+    package init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         scenarios = try c.decodeIfPresent([RouteScenario].self, forKey: .scenarios) ?? RoutingConfig().scenarios
         ruleSets = try c.decodeIfPresent([RuleSetSource].self, forKey: .ruleSets) ?? []
@@ -250,55 +283,55 @@ struct RoutingConfig: Codable, Equatable {
     }
 }
 
-struct AppSettings: Codable, Equatable {
-    var engine: Engine = .lxd
-    var tunEnabled = false
-    var systemProxyEnabled = true
-    var manageInbounds = true
+package struct AppSettings: Codable, Equatable {
+    package var engine: Engine = .lxd
+    package var tunEnabled = false
+    package var systemProxyEnabled = true
+    package var manageInbounds = true
     /// Profile without a selector group: add one over all its nodes so they can be switched by hand.
-    var autoSelector = true
-    var allowLAN = false
-    var mixedPort = 7890
-    var clashPort = 19090
-    var clashSecret = AppSettings.randomSecret()
-    var lxdPort = 19191
-    var lxdSecret = AppSettings.randomSecret()
-    var tunStack = "mixed"
-    var logLevel = "info"
-    var testURL = "https://www.gstatic.com/generate_204"
-    var bypassDomains = ["localhost", "127.0.0.1", "192.168.0.0/16", "10.0.0.0/8", "172.16.0.0/12", "*.local"]
-    var selectedProfileID: UUID?
-    var autoConnect = false
-    var appearance: AppearanceMode = .system
-    var accent: AccentChoice = .indigo
-    var menuBarStyle: MenuBarStyle = .speedGraph
+    package var autoSelector = true
+    package var allowLAN = false
+    package var mixedPort = 7890
+    package var clashPort = 19090
+    package var clashSecret = AppSettings.randomSecret()
+    package var lxdPort = 19191
+    package var lxdSecret = AppSettings.randomSecret()
+    package var tunStack = "mixed"
+    package var logLevel = "info"
+    package var testURL = "https://www.gstatic.com/generate_204"
+    package var bypassDomains = ["localhost", "127.0.0.1", "192.168.0.0/16", "10.0.0.0/8", "172.16.0.0/12", "*.local"]
+    package var selectedProfileID: UUID?
+    package var autoConnect = false
+    package var appearance: AppearanceMode = .system
+    package var accent: AccentChoice = .indigo
+    package var menuBarStyle: MenuBarStyle = .speedGraph
     /// Popover with the 5-minute chart and the node card when the pointer rests on the status item.
-    var hoverPopover = true
-    var popoverConnections = true
-    var popoverSort: PopoverSort = .speed
-    var appRules: [AppRule] = []
+    package var hoverPopover = true
+    package var popoverConnections = true
+    package var popoverSort: PopoverSort = .speed
+    package var appRules: [AppRule] = []
     /// Connect or disconnect on joining a named Wi-Fi network; not a core setting, so not in `runtimeKey`.
-    var wifiRules: [WiFiRule] = []
+    package var wifiRules: [WiFiRule] = []
     /// What joining a Wi-Fi network without a rule of its own does; nil leaves the VPN alone.
-    var wifiDefault: WiFiAction?
+    package var wifiDefault: WiFiAction?
     /// `.routing` puts the "everything direct" clash mode into the config; switched hot, not in `runtimeKey`.
-    var wifiMode: WiFiMode = .power
+    package var wifiMode: WiFiMode = .power
     /// Routing mode: the clash mode in force before the direct one took over, to return to.
-    var wifiSavedMode: String?
-    var routing = RoutingConfig()
+    package var wifiSavedMode: String?
+    package var routing = RoutingConfig()
     /// Talk to the system LaunchDaemon of sing-box-lx (root, mTLS) instead of running a core process.
-    var useSystemService = false
-    var serviceAddress = ""        // host:port from the pairing invite
-    var serviceFingerprint = ""    // pinned server certificate, sha256 hex
-    var servicePassword = AppSettings.randomSecret()   // passphrase of service/client.p12
+    package var useSystemService = false
+    package var serviceAddress = ""        // host:port from the pairing invite
+    package var serviceFingerprint = ""    // pinned server certificate, sha256 hex
+    package var servicePassword = AppSettings.randomSecret()   // passphrase of service/client.p12
     /// Service mode: quitting the app leaves the core (and the system proxy) running; the next
     /// launch adopts it instead of restarting.
-    var keepVPNOnQuit = false
+    package var keepVPNOnQuit = false
 
-    init() {}
+    package init() {}
 
     // Tolerant decoding: a settings file written by an older build keeps working.
-    init(from decoder: Decoder) throws {
+    package init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = AppSettings()
         engine = try c.decodeIfPresent(Engine.self, forKey: .engine) ?? d.engine
@@ -337,46 +370,58 @@ struct AppSettings: Codable, Equatable {
         keepVPNOnQuit = try c.decodeIfPresent(Bool.self, forKey: .keepVPNOnQuit) ?? d.keepVPNOnQuit
     }
 
-    var servicePaired: Bool { !serviceAddress.isEmpty && !serviceFingerprint.isEmpty }
+    package var servicePaired: Bool { !serviceAddress.isEmpty && !serviceFingerprint.isEmpty }
     /// The core runs as root: either our root launch for TUN or the system service.
-    var runsAsRoot: Bool { tunEnabled || useSystemService }
+    package var runsAsRoot: Bool { tunEnabled || useSystemService }
     /// Config changes go through POST /admin/apply instead of a process restart.
-    var hotApply: Bool { useSystemService || engine == .lxd }
+    package var hotApply: Bool { useSystemService || engine == .lxd }
 
-    static func randomSecret() -> String {
+    package static func randomSecret() -> String {
         UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
     }
 
     /// Everything that only takes effect when the core is (re)started.
-    var runtimeKey: String {
+    package var runtimeKey: String {
         [engine.rawValue, "\(manageInbounds)", "\(allowLAN)", "\(mixedPort)", "\(clashPort)", clashSecret,
          "\(lxdPort)", lxdSecret, tunStack, logLevel, "\(useSystemService)", serviceAddress, serviceFingerprint].joined(separator: "|")
     }
 }
 
-struct Profile: Codable, Identifiable, Equatable {
-    var id = UUID()
-    var name: String
-    var url: String?
-    var updatedAt = Date()
-    var nodeCount = 0
-    var upload: Int64?
-    var download: Int64?
-    var total: Int64?
-    var expire: Date?
+package struct Profile: Codable, Identifiable, Equatable {
+    package var id = UUID()
+    package var name: String
+    package var url: String?
+    package var updatedAt = Date()
+    package var nodeCount = 0
+    package var upload: Int64?
+    package var download: Int64?
+    package var total: Int64?
+    package var expire: Date?
 
-    var fileURL: URL { Paths.profilesDir.appendingPathComponent("\(id.uuidString).json") }
+    package init(id: UUID = UUID(), name: String, url: String? = nil, updatedAt: Date = Date(), nodeCount: Int = 0, upload: Int64? = nil, download: Int64? = nil, total: Int64? = nil, expire: Date? = nil) {
+        self.id = id
+        self.name = name
+        self.url = url
+        self.updatedAt = updatedAt
+        self.nodeCount = nodeCount
+        self.upload = upload
+        self.download = download
+        self.total = total
+        self.expire = expire
+    }
+
+    package var fileURL: URL { Paths.profilesDir.appendingPathComponent("\(id.uuidString).json") }
 }
 
-enum CoreState: Equatable {
+package enum CoreState: Equatable {
     case stopped, starting, running, stopping
     case failed(String)
 }
 
-enum Page: String, CaseIterable, Identifiable {
+package enum Page: String, CaseIterable, Identifiable {
     case dashboard, proxies, routes, apps, networks, profiles, connections, logs, tools
-    var id: String { rawValue }
-    var title: String {
+    package var id: String { rawValue }
+    package var title: String {
         switch self {
         case .dashboard: return "Панель"
         case .proxies: return "Прокси"
@@ -389,7 +434,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .tools: return "Инструменты"
         }
     }
-    var icon: String {
+    package var icon: String {
         switch self {
         case .dashboard: return "square.grid.2x2"
         case .proxies: return "point.3.connected.trianglepath.dotted"
@@ -404,34 +449,54 @@ enum Page: String, CaseIterable, Identifiable {
     }
 }
 
-struct ProxyGroup: Identifiable, Equatable {
-    let name: String
-    let type: String
-    var now: String
-    let all: [String]
-    var id: String { name }
-    var isSelectable: Bool { type.lowercased() == "selector" }
+package struct ProxyGroup: Identifiable, Equatable {
+    package let name: String
+    package let type: String
+    package var now: String
+    package let all: [String]
+
+    package init(name: String, type: String, now: String, all: [String]) {
+        self.name = name
+        self.type = type
+        self.now = now
+        self.all = all
+    }
+    package var id: String { name }
+    package var isSelectable: Bool { type.lowercased() == "selector" }
 }
 
-struct SpeedSample: Identifiable {
-    let id: Int
-    let up: Double
-    let down: Double
+package struct SpeedSample: Identifiable {
+    package let id: Int
+    package let up: Double
+    package let down: Double
+
+    package init(id: Int, up: Double, down: Double) {
+        self.id = id
+        self.up = up
+        self.down = down
+    }
 }
 
-struct LogLine: Identifiable {
-    let id: Int
-    let time: Date
-    let level: String
-    let text: String
+package struct LogLine: Identifiable {
+    package let id: Int
+    package let time: Date
+    package let level: String
+    package let text: String
+
+    package init(id: Int, time: Date, level: String, text: String) {
+        self.id = id
+        self.time = time
+        self.level = level
+        self.text = text
+    }
 }
 
 /// The node that carries "proxy" traffic right now: the selector chain resolved through `now`.
 /// Order of the connection list in the status item popover.
-enum PopoverSort: String, Codable, CaseIterable, Identifiable {
+package enum PopoverSort: String, Codable, CaseIterable, Identifiable {
     case speed, duration, volume
-    var id: String { rawValue }
-    var title: String {
+    package var id: String { rawValue }
+    package var title: String {
         switch self {
         case .speed: return "По скорости"
         case .duration: return "По продолжительности"
@@ -440,21 +505,21 @@ enum PopoverSort: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-struct CurrentNode: Equatable {
-    let tag: String
-    let type: String
-    let transport: String?
-    let tls: Bool
-    let reality: Bool
-    var server: String?
-    var port: Int?
+package struct CurrentNode: Equatable {
+    package let tag: String
+    package let type: String
+    package let transport: String?
+    package let tls: Bool
+    package let reality: Bool
+    package var server: String?
+    package var port: Int?
 
-    var serverText: String {
+    package var serverText: String {
         guard let server, !server.isEmpty else { return "—" }
         return port.map { "\(server):\($0)" } ?? server
     }
 
-    var protocolText: String {
+    package var protocolText: String {
         let names = ["vless": "VLESS", "vmess": "VMess", "trojan": "Trojan", "shadowsocks": "Shadowsocks",
                      "hysteria2": "Hysteria2", "hysteria": "Hysteria", "tuic": "TUIC", "wireguard": "WireGuard",
                      "ssh": "SSH", "http": "HTTP", "socks": "SOCKS", "direct": "Direct", "anytls": "AnyTLS"]
@@ -465,9 +530,19 @@ struct CurrentNode: Equatable {
     }
 }
 
-struct IPInfo: Decodable {
-    let ip: String?
-    let country: String?
-    let country_code: String?
-    let city: String?
+package struct IPInfo: Decodable {
+    package let ip: String?
+    package let country: String?
+    package let country_code: String?
+    package let city: String?
+}
+
+/// Display name of a clash mode: the three built-in ones are translated, a scenario keeps its own name.
+package func modeTitle(_ mode: String) -> String {
+    switch mode.lowercased() {
+    case "rule": return "По правилам"
+    case "global": return "Глобально"
+    case "direct": return "Напрямую"
+    default: return mode
+    }
 }

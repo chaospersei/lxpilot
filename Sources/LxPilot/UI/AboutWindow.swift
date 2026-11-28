@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import LxPilotCore
 
 /// What the About window says. Fill in the author and the repository before publishing: an empty
 /// value shows as "не указан", and its link is not clickable.

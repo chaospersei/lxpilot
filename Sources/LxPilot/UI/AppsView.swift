@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import LxPilotCore
 
 /// Per-application forced routing: every process of the chosen app goes through the proxy or directly,
 /// ahead of the profile's rules and of the Global/Direct mode.

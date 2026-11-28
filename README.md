@@ -73,7 +73,7 @@
 open build/LxPilot.app
 ```
 
-Для разработки: `open Package.swift` (откроется в Xcode) или `swift run`.
+Для разработки: `open Package.swift` (откроется в Xcode) или `swift run`. Тесты: `swift test`.
 
 Релизные файлы собирает `Tools/package-release.sh <версия>`: сборка под Apple silicon (arm64), `dist/LxPilot-<версия>.dmg`, `.zip` и `SHA256SUMS`. Под Intel приложение можно собрать самому: `ARCH=x86_64 ./build-app.sh`.
 

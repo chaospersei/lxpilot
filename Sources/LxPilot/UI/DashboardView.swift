@@ -1,5 +1,6 @@
 import SwiftUI
 import Charts
+import LxPilotCore
 
 struct DashboardView: View {
     @EnvironmentObject var state: AppState

@@ -4,8 +4,8 @@ import Compression
 /// A WireGuard / AmneziaWG client config (`awg.conf`, wg-quick format) → sing-box `endpoints` entry.
 /// The lx core takes the AmneziaWG keys on the endpoint root under the same names in lower case
 /// (`Jc` → `jc`, `H1` → `h1`); the AWG 3.x ones are snake_case.
-enum WireGuardConf {
-    static func looksLikeConf(_ text: String) -> Bool {
+package enum WireGuardConf {
+    package static func looksLikeConf(_ text: String) -> Bool {
         let lower = text.lowercased()
         return lower.contains("[interface]") && lower.contains("[peer]")
     }
@@ -83,7 +83,7 @@ enum WireGuardConf {
     }
 
     /// `fallbackEndpoint` covers Amnezia exports whose `Endpoint` line is not filled in.
-    static func endpoint(from text: String, name: String?, fallbackEndpoint: (host: String, port: Int)? = nil) throws -> JSON {
+    package static func endpoint(from text: String, name: String?, fallbackEndpoint: (host: String, port: Int)? = nil) throws -> JSON {
         let all = sections(text)
         guard let interface = all.first(where: { $0.name == "interface" })?.values else {
             throw AppError("В конфиге WireGuard нет секции [Interface].")
@@ -156,18 +156,18 @@ enum WireGuardConf {
 /// The Amnezia app's own export: a `vpn://` link, or a series of QR codes carrying the same bytes.
 /// Inside is JSON packed with Qt's qCompress; the AmneziaWG client config sits in
 /// `containers[].awg.last_config` (itself a JSON string) → `config`, in `awg.conf` form.
-enum AmneziaLink {
-    struct Export {
-        let conf: String
-        let name: String?
-        let endpoint: (host: String, port: Int)?
+package enum AmneziaLink {
+    package struct Export {
+        package let conf: String
+        package let name: String?
+        package let endpoint: (host: String, port: Int)?
     }
 
-    static func isLink(_ text: String) -> Bool {
+    package static func isLink(_ text: String) -> Bool {
         text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().hasPrefix("vpn://")
     }
 
-    static func decode(_ text: String) throws -> Export {
+    package static func decode(_ text: String) throws -> Export {
         let body = String(text.trimmingCharacters(in: .whitespacesAndNewlines).dropFirst("vpn://".count))
         guard let packed = base64URL(body) else {
             throw AppError("Ссылка vpn:// повреждена: это не base64.")
@@ -201,7 +201,7 @@ enum AmneziaLink {
     /// Amnezia splits its export over several QR codes: each is base64url of a QDataStream record
     /// `int16 1984, uint8 count, uint8 index, QByteArray chunk`. Returns nil when the payloads are
     /// not such a series; throws when the series is incomplete.
-    static func link(fromQRParts payloads: [String]) throws -> String? {
+    package static func link(fromQRParts payloads: [String]) throws -> String? {
         var total = 0
         var chunks: [Int: Data] = [:]
         for payload in payloads {

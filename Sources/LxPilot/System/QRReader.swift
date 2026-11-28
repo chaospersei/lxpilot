@@ -1,6 +1,7 @@
 import AppKit
 import Vision
 import UniformTypeIdentifiers
+import LxPilotCore
 
 /// QR codes out of pictures: a saved image, a screenshot on the clipboard.
 enum QRReader {

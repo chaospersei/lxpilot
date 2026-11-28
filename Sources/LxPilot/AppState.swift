@@ -2,6 +2,7 @@ import SwiftUI
 import Security
 import AppKit
 import UniformTypeIdentifiers
+import LxPilotCore
 
 @MainActor
 final class AppState: ObservableObject {
@@ -1050,7 +1051,7 @@ final class AppState: ObservableObject {
     }
 
     private func displayed(_ speed: Double) -> String {
-        formatSpeed(speed) + MenuBarRenderer.compactSpeed(speed)
+        formatSpeed(speed) + compactSpeed(speed)
     }
 
     func refreshProxies() async {
