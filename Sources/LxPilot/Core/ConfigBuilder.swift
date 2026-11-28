@@ -65,7 +65,9 @@ enum ConfigBuilder {
     }
 
     /// Runtime overlay applied on top of the selected profile right before it goes to the core.
-    static func overlay(_ profile: JSON, settings: AppSettings) -> JSON {
+    /// `hostIPv6` — whether the Mac itself has working IPv6 (`hostHasGlobalIPv6`); it decides
+    /// whether the TUN interface gets an IPv6 address.
+    static func overlay(_ profile: JSON, settings: AppSettings, hostIPv6: Bool = true) -> JSON {
         var config = profile
         let root = settings.runsAsRoot
 
@@ -111,25 +113,38 @@ enum ConfigBuilder {
         inbounds.append(mixed)
 
         if settings.tunEnabled {
-            if let own = existing.first(where: { ($0["type"] as? String) == "tun" }) {
-                inbounds.append(own)   // the profile author's TUN settings win
-            } else {
-                let tun: JSON = [
-                    "type": "tun",
-                    "tag": "tun-in",
-                    "address": ["172.19.0.1/30", "fdfe:dcba:9876::1/126"],
-                    "auto_route": true,
-                    "strict_route": true,
-                    "stack": settings.tunStack,
-                ]
-                inbounds.append(tun)
+            // The profile author's TUN settings win.
+            var tun: JSON = existing.first(where: { ($0["type"] as? String) == "tun" }) ?? [
+                "type": "tun",
+                "tag": "tun-in",
+                "address": ["172.19.0.1/30", "fdfe:dcba:9876::1/126"],
+                "auto_route": true,
+                "strict_route": true,
+                "stack": settings.tunStack,
+            ]
+            // An IPv6 address on the TUN makes macOS believe it has IPv6 and send such traffic into
+            // the tunnel. The proxy carries it; a direct route cannot when the Mac has no IPv6 of
+            // its own: the tunnel accepts the connection, the dial fails with "no route to host",
+            // and the app, having connected, never falls back to IPv4. Without the address apps
+            // see the Mac's real state and use IPv4 by themselves.
+            if !hostIPv6, let addresses = tun["address"] as? [String] {
+                let v4 = addresses.filter { !$0.contains(":") }
+                if !v4.isEmpty { tun["address"] = v4 }
             }
+            inbounds.append(tun)
             var route = config["route"] as? JSON ?? [:]
             route["auto_detect_interface"] = true
             config["route"] = route
         }
         config["inbounds"] = inbounds
         return config
+    }
+
+    /// Whether the config's TUN interface has an IPv6 address; nil without a TUN inbound.
+    static func tunHasIPv6(_ config: JSON?) -> Bool? {
+        guard let tun = (config?["inbounds"] as? [JSON])?.first(where: { ($0["type"] as? String) == "tun" }) else { return nil }
+        if let addresses = tun["address"] as? [String] { return addresses.contains { $0.contains(":") } }
+        return (tun["address"] as? String)?.contains(":") ?? false
     }
 }
 

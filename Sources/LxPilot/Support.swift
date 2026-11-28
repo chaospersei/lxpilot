@@ -193,6 +193,26 @@ func localIPv4() -> String? {
     return nil
 }
 
+/// Whether the Mac has IPv6 that leads somewhere: a global address (2000::/3) on a real interface.
+/// Link-local and unique-local ones do not count — a router with no IPv6 uplink still hands those
+/// out, together with a default route. Tunnels are skipped: direct traffic leaves by the physical link.
+func hostHasGlobalIPv6() -> Bool {
+    var pointer: UnsafeMutablePointer<ifaddrs>?
+    guard getifaddrs(&pointer) == 0, let first = pointer else { return false }
+    defer { freeifaddrs(pointer) }
+    let skipped = UInt32(IFF_LOOPBACK | IFF_POINTOPOINT)
+    for item in sequence(first: first, next: { $0.pointee.ifa_next }) {
+        let interface = item.pointee
+        guard let address = interface.ifa_addr, address.pointee.sa_family == UInt8(AF_INET6),
+              interface.ifa_flags & UInt32(IFF_UP) != 0, interface.ifa_flags & skipped == 0 else { continue }
+        let leading = address.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) {
+            $0.pointee.sin6_addr.__u6_addr.__u6_addr8.0
+        }
+        if leading & 0xE0 == 0x20 { return true }
+    }
+    return false
+}
+
 /// Russian plural form: plural(3, "правило", "правила", "правил").
 func plural(_ n: Int, _ one: String, _ few: String, _ many: String) -> String {
     let m10 = n % 10, m100 = n % 100

@@ -89,6 +89,9 @@ final class AppState: ObservableObject {
     private var wifiRetries = 0
     /// Bumped by every hint; a lookup that started before the latest one is stale.
     private var wifiGeneration = 0
+    /// What the running TUN config assumed about the Mac's own IPv6; nil without TUN.
+    private var tunHostIPv6: Bool?
+    private var hostIPv6ChangedAt: Date?
 
     private static let proxyDirtyKey = "systemProxyDirty"
 
@@ -256,6 +259,8 @@ final class AppState: ObservableObject {
         runningSettings = settings
         coreState = .running
         if let text = try? String(contentsOf: Paths.runConfig, encoding: .utf8) { activeConfig = ConfigBuilder.parseJSON(text) }
+        // The network may have changed while nobody was watching; the poll compares and reloads.
+        tunHostIPv6 = settings.tunEnabled && settings.manageInbounds ? ConfigBuilder.tunHasIPv6(activeConfig) : nil
         let uptime = (try? await lxd?.stats())?.coreUptimeSeconds ?? 0
         startedAt = Date().addingTimeInterval(-uptime)
         if settings.systemProxyEnabled {
@@ -391,8 +396,10 @@ final class AppState: ObservableObject {
               let object = ConfigBuilder.parseJSON(text) else {
             throw AppError("Не удалось прочитать профиль «\(profile.name)» — файл отсутствует или содержит некорректный JSON.")
         }
-        let config = ConfigBuilder.overlay(object, settings: settings)
+        let hostIPv6 = hostHasGlobalIPv6()
+        let config = ConfigBuilder.overlay(object, settings: settings, hostIPv6: hostIPv6)
         activeConfig = config
+        tunHostIPv6 = settings.tunEnabled && settings.manageInbounds ? hostIPv6 : nil
         return try ConfigBuilder.serialize(config)
     }
 
@@ -892,8 +899,32 @@ final class AppState: ObservableObject {
         Task { await pollOnce(force: true) }
     }
 
+    /// The TUN config depends on whether the Mac has IPv6 (`ConfigBuilder.overlay`), and that
+    /// changes with the network. A difference has to last: the address comes seconds after the link.
+    private func followHostIPv6() {
+        guard let applied = tunHostIPv6, let running = runningSettings, running.tunEnabled, running.hotApply else {
+            hostIPv6ChangedAt = nil
+            return
+        }
+        let host = hostHasGlobalIPv6()
+        // No network at all is not "no IPv6": the next one decides.
+        guard host != applied, host || localIPv4() != nil else {
+            hostIPv6ChangedAt = nil
+            return
+        }
+        guard let since = hostIPv6ChangedAt else {
+            hostIPv6ChangedAt = Date()
+            return
+        }
+        guard Date().timeIntervalSince(since) >= 10 else { return }
+        hostIPv6ChangedAt = nil
+        tunHostIPv6 = host   // one attempt per change, even if the reload fails
+        Task { await reload() }
+    }
+
     private func pollOnce(force: Bool = false) async {
         guard isRunning else { return }
+        followHostIPv6()
         let showsWindow = windowVisible || popoverVisible
         let needHistory = showsWindow || settings.menuBarStyle == .speedGraph || popoverVisible
         do {
