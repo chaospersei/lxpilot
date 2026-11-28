@@ -15,19 +15,19 @@ let package = Package(
         .target(
             name: "LxPilotCore",
             path: "Sources/LxPilotCore",
-            swiftSettings: [.swiftLanguageMode(.v5)]
+            swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .executableTarget(
             name: "LxPilot",
             dependencies: ["LxPilotCore"],
             path: "Sources/LxPilot",
-            swiftSettings: [.swiftLanguageMode(.v5)]
+            swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .testTarget(
             name: "LxPilotCoreTests",
             dependencies: ["LxPilotCore"],
             path: "Tests/LxPilotCoreTests",
-            swiftSettings: [.swiftLanguageMode(.v5)]
+            swiftSettings: [.swiftLanguageMode(.v6)]
         ),
     ]
 )

@@ -11,11 +11,16 @@ func localIPv4() -> String? {
         guard let address = interface.ifa_addr, address.pointee.sa_family == UInt8(AF_INET) else { continue }
         let name = String(cString: interface.ifa_name)
         guard name.hasPrefix("en") else { continue }
-        var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-        let rc = getnameinfo(address, socklen_t(address.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST)
-        if rc == 0 { return String(cString: host) }
+        if let host = numericHost(address) { return host }
     }
     return nil
+}
+
+/// A socket address as text ("192.168.1.20", "fe80::1").
+func numericHost(_ address: UnsafePointer<sockaddr>) -> String? {
+    var buffer = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+    guard getnameinfo(address, socklen_t(address.pointee.sa_len), &buffer, socklen_t(buffer.count), nil, 0, NI_NUMERICHOST) == 0 else { return nil }
+    return String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
 }
 
 /// Whether the Mac has IPv6 that leads somewhere: a global address (2000::/3) on a real interface.

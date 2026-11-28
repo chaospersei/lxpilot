@@ -314,7 +314,7 @@ private func index(_ rules: [JSON], where test: (JSON) -> Bool) -> Int? { rules.
 }
 
 @Suite struct ProfileSnapshotTests {
-    static let stored: JSON = {
+    static var stored: JSON {
         let sniff: JSON = ["action": "sniff"]
         let direct: JSON = ["domain_suffix": ["example.org"], "outbound": "direct-out"]
         let logical: JSON = ["type": "logical", "mode": "or", "rules": [direct], "outbound": "direct-out"]
@@ -323,7 +323,7 @@ private func index(_ rules: [JSON], where test: (JSON) -> Bool) -> Int? { rules.
         let node: JSON = ["type": "vless", "tag": "node-1", "server": "example.org", "server_port": 443]
         let out: JSON = ["type": "direct", "tag": "direct-out"]
         return ["outbounds": [node, out], "route": route]
-    }()
+    }
 
     @Test func rulesComeFromTheFileAsWritten() {
         let snapshot = ProfileSnapshot(stored: Self.stored, effective: nil)

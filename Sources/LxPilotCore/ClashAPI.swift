@@ -49,14 +49,13 @@ package struct ClashConnection: Decodable, Identifiable, Equatable {
     package let rulePayload: String?
     package let start: String?   // RFC 3339, from the core
 
-    private static let isoFractional: ISO8601DateFormatter = {
-        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f
-    }()
-    private static let iso = ISO8601DateFormatter()
+    // Format styles are values and safe to share; `ISO8601DateFormatter` is a class and is not.
+    private static let isoFractional = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+    private static let iso = Date.ISO8601FormatStyle()
 
     package var startDate: Date? {
         guard let start else { return nil }
-        return Self.isoFractional.date(from: start) ?? Self.iso.date(from: start)
+        return (try? Self.isoFractional.parse(start)) ?? (try? Self.iso.parse(start))
     }
     package var totalBytes: Int64 { (upload ?? 0) + (download ?? 0) }
 

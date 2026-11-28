@@ -3,8 +3,10 @@ import CryptoKit
 import Security
 
 /// URLSession that trusts exactly one server certificate (by SHA-256 of its DER) and, when given
-/// an identity, answers the client-certificate challenge with it.
-package final class PinnedSessionDelegate: NSObject, URLSessionDelegate {
+/// an identity, answers the client-certificate challenge with it. Both fields are set once; the
+/// identity is an immutable Security object the framework itself hands between threads, though
+/// its type is not marked sendable.
+package final class PinnedSessionDelegate: NSObject, URLSessionDelegate, @unchecked Sendable {
     package let fingerprint: String
     package let identity: SecIdentity?
 

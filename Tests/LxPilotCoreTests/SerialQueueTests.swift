@@ -2,6 +2,15 @@ import Foundation
 import Testing
 @testable import LxPilotCore
 
+/// What the jobs of a test write down. A main-actor class, so that the jobs — which run on the
+/// main actor too — may share it.
+@MainActor
+private final class Recorder {
+    var log: [String] = []
+    var runs = 0
+    var started = false
+}
+
 @MainActor
 @Suite struct SerialQueueTests {
     /// Lets every task that is ready run, so that a queued job gets its chance to start.
@@ -11,22 +20,22 @@ import Testing
 
     @Test func jobsRunInOrderAndNeverOverlap() async {
         let queue = SerialQueue()
-        var log: [String] = []
+        let recorder = Recorder()
         async let first: Void = queue.run {
-            log.append("a-start")
+            recorder.log.append("a-start")
             try? await Task.sleep(nanoseconds: 30_000_000)   // a suspended job must still hold the queue
-            log.append("a-end")
+            recorder.log.append("a-end")
         }
         await settle()
         async let second: Void = queue.run {
-            log.append("b-start")
+            recorder.log.append("b-start")
             await Task.yield()
-            log.append("b-end")
+            recorder.log.append("b-end")
         }
         await settle()
-        async let third: Void = queue.run { log.append("c") }
+        async let third: Void = queue.run { recorder.log.append("c") }
         _ = await (first, second, third)
-        #expect(log == ["a-start", "a-end", "b-start", "b-end", "c"])
+        #expect(recorder.log == ["a-start", "a-end", "b-start", "b-end", "c"])
     }
 
     @Test func resultComesBackToTheCaller() async {
@@ -38,43 +47,42 @@ import Testing
     /// Ten requests for a reload while the core is still starting mean one reload, not ten.
     @Test func requestsWaitingInTheQueueAreMerged() async {
         let queue = SerialQueue()
-        var runs = 0
+        let recorder = Recorder()
         async let busy: Void = queue.run { try? await Task.sleep(nanoseconds: 40_000_000) }
         await settle()
         await withTaskGroup(of: Void.self) { group in
             for _ in 0..<10 {
-                group.addTask { await queue.runCoalesced("reload") { runs += 1 } }
+                group.addTask { await queue.runCoalesced("reload") { recorder.runs += 1 } }
             }
         }
         await busy
-        #expect(runs == 1)
+        #expect(recorder.runs == 1)
     }
 
     /// A reload that is already running may have read the old state: a request made now gets its own run.
     @Test func requestDuringARunGetsARunOfItsOwn() async {
         let queue = SerialQueue()
-        var runs = 0
-        var started = false
+        let recorder = Recorder()
         async let first: Void = queue.runCoalesced("reload") {
-            started = true
-            runs += 1
+            recorder.started = true
+            recorder.runs += 1
             try? await Task.sleep(nanoseconds: 40_000_000)
         }
-        while !started { await Task.yield() }
-        await queue.runCoalesced("reload") { runs += 1 }
+        while !recorder.started { await Task.yield() }
+        await queue.runCoalesced("reload") { recorder.runs += 1 }
         await first
-        #expect(runs == 2)
+        #expect(recorder.runs == 2)
     }
 
     @Test func differentKeysAreNotMerged() async {
         let queue = SerialQueue()
-        var log: [String] = []
+        let recorder = Recorder()
         async let busy: Void = queue.run { try? await Task.sleep(nanoseconds: 20_000_000) }
         await settle()
-        async let a: Void = queue.runCoalesced("reload") { log.append("reload") }
+        async let a: Void = queue.runCoalesced("reload") { recorder.log.append("reload") }
         await settle()
-        async let b: Void = queue.runCoalesced("other") { log.append("other") }
+        async let b: Void = queue.runCoalesced("other") { recorder.log.append("other") }
         _ = await (busy, a, b)
-        #expect(log == ["reload", "other"])
+        #expect(recorder.log == ["reload", "other"])
     }
 }

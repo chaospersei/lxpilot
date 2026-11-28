@@ -9,64 +9,76 @@ import LxPilotCore
 /// Since macOS 14 `CWInterface.ssid()` answers only to apps with Location Services access, and
 /// `networksetup` / `ipconfig` redact the name. `system_profiler` still reports it without any
 /// permission, so it is the fallback: slow (about 2.5 s), but it runs only when the network changes.
+///
+/// Lives on the main actor: `onChange` is called there. The sources of hints do not — CoreWLAN
+/// calls its delegate on a thread of its own, and the link is compared on a utility queue — so
+/// each of them only hops to the main actor and touches nothing else of the monitor.
+@MainActor
 final class WiFiMonitor: NSObject, CWEventDelegate {
     private let client = CWWiFiClient.shared()
     private let path = NWPathMonitor()
     private var onChange: (() -> Void)?
-    private let watchQueue = DispatchQueue(label: "lxpilot.wifi-watch", qos: .utility)
     private var watchTimer: DispatchSourceTimer?
-    private var lastLink: String?
+
+    /// What the link watcher saw last; read and written on its queue only.
+    private final class LinkMemory: @unchecked Sendable {
+        var last: String?
+    }
 
     /// `onChange` is a hint, not a fact: it also fires when a tunnel comes up or the link flaps.
-    /// It is called on the main queue.
     func start(onChange: @escaping () -> Void) {
         self.onChange = onChange
         client.delegate = self
         try? client.startMonitoringEvent(with: .ssidDidChange)
         try? client.startMonitoringEvent(with: .linkDidChange)
         // CoreWLAN events are not guaranteed without Location access; a path change covers the gap.
-        path.pathUpdateHandler = { [weak self] _ in self?.onChange?() }
+        // `@Sendable` spelled out for both handlers: a closure written in main-actor code is taken for
+        // main-actor code itself, and Swift 6 traps one that the system then calls from another thread.
+        path.pathUpdateHandler = { @Sendable [weak self] _ in self?.hint() }
         path.start(queue: .main)
         // Neither source is complete: an association that ends or begins without an event (a roam
         // caught half-way, a wake from sleep) would leave the last lookup's answer standing for
         // good. The link state itself costs nothing to read, so it is compared every few seconds.
-        let timer = DispatchSource.makeTimerSource(queue: watchQueue)
+        let timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "lxpilot.wifi-watch", qos: .utility))
         timer.schedule(deadline: .now() + 5, repeating: 5, leeway: .seconds(1))
-        timer.setEventHandler { [weak self] in
-            guard let self else { return }
+        let memory = LinkMemory()
+        timer.setEventHandler { @Sendable [weak self] in
             let link = WiFiMonitor.linkKey
-            if let last = self.lastLink, last != link {
-                DispatchQueue.main.async { [weak self] in self?.onChange?() }
-            }
-            self.lastLink = link
+            if let last = memory.last, last != link { self?.hint() }
+            memory.last = link
         }
         timer.resume()
         watchTimer = timer
     }
 
-    func ssidDidChangeForWiFiInterface(withName interfaceName: String) {
-        DispatchQueue.main.async { [weak self] in self?.onChange?() }
+    /// From any thread: passes a hint on to the main actor.
+    private nonisolated func hint() {
+        Task { @MainActor [weak self] in self?.onChange?() }
     }
 
-    func linkDidChangeForWiFiInterface(withName interfaceName: String) {
-        DispatchQueue.main.async { [weak self] in self?.onChange?() }
+    nonisolated func ssidDidChangeForWiFiInterface(withName interfaceName: String) {
+        hint()
     }
 
-    static var interfaceName: String { CWWiFiClient.shared().interface()?.interfaceName ?? "en0" }
+    nonisolated func linkDidChangeForWiFiInterface(withName interfaceName: String) {
+        hint()
+    }
+
+    nonisolated static var interfaceName: String { CWWiFiClient.shared().interface()?.interfaceName ?? "en0" }
 
     /// Link state without Location access: the name is withheld, the radio's own numbers are not.
-    static var isPoweredOn: Bool { CWWiFiClient.shared().interface()?.powerOn() ?? false }
+    nonisolated static var isPoweredOn: Bool { CWWiFiClient.shared().interface()?.powerOn() ?? false }
 
-    static var isAssociated: Bool {
+    nonisolated static var isAssociated: Bool {
         guard let interface = CWWiFiClient.shared().interface(), interface.powerOn() else { return false }
         return interface.interfaceMode() != .none || interface.rssiValue() != 0
     }
 
     /// Changes when the Mac leaves or joins a network; a roam inside one network keeps it.
     /// The router is part of it: two networks may well hand out the same address.
-    static var linkKey: String { "\(isAssociated)|\(ipv4(of: interfaceName) ?? "-")|\(routerFingerprint ?? "-")" }
+    nonisolated static var linkKey: String { "\(isAssociated)|\(ipv4(of: interfaceName) ?? "-")|\(routerFingerprint ?? "-")" }
 
-    private static func ipv4(of interfaceName: String) -> String? {
+    private nonisolated static func ipv4(of interfaceName: String) -> String? {
         var pointer: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&pointer) == 0, let first = pointer else { return nil }
         defer { freeifaddrs(pointer) }
@@ -74,10 +86,7 @@ final class WiFiMonitor: NSObject, CWEventDelegate {
             let entry = item.pointee
             guard let address = entry.ifa_addr, address.pointee.sa_family == UInt8(AF_INET),
                   String(cString: entry.ifa_name) == interfaceName else { continue }
-            var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-            if getnameinfo(address, socklen_t(address.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 {
-                return String(cString: host)
-            }
+            if let host = numericHost(address) { return host }
         }
         return nil
     }
@@ -87,7 +96,7 @@ final class WiFiMonitor: NSObject, CWEventDelegate {
     /// not resolved. It tells one network from another at once and without the name, which is
     /// all a hint needs. Read from the dynamic store: the ARP table itself is closed to an app
     /// without the Local Network permission (`arp` run from one prints nothing).
-    static var routerFingerprint: String? {
+    nonisolated static var routerFingerprint: String? {
         guard let store = SCDynamicStoreCreate(nil, "LxPilot" as CFString, nil, nil),
               let keys = SCDynamicStoreCopyKeyList(store, "State:/Network/Service/[^/]+/IPv4" as CFString) as? [String] else { return nil }
         let interface = interfaceName
@@ -102,7 +111,7 @@ final class WiFiMonitor: NSObject, CWEventDelegate {
 
     /// The network the Wi-Fi interface is on. A lookup that lands in the middle of a
     /// re-association finds no link or no name, so both are asked again before they are believed.
-    static func lookup() async -> WiFiLookup {
+    nonisolated static func lookup() async -> WiFiLookup {
         if let ssid = CWWiFiClient.shared().interface()?.ssid(), !ssid.isEmpty { return .network(ssid) }
         let attempts = 3
         for attempt in 0..<attempts {
@@ -117,7 +126,7 @@ final class WiFiMonitor: NSObject, CWEventDelegate {
         return isAssociated ? .unknown : .none
     }
 
-    static func parseProfiler(_ data: Data, interface: String) -> String? {
+    nonisolated static func parseProfiler(_ data: Data, interface: String) -> String? {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let sections = root["SPAirPortDataType"] as? [[String: Any]] else { return nil }
         let interfaces = sections.flatMap { $0["spairport_airport_interfaces"] as? [[String: Any]] ?? [] }
@@ -131,7 +140,7 @@ final class WiFiMonitor: NSObject, CWEventDelegate {
     }
 
     /// Networks this Mac has joined before, most preferred first: candidates for a rule.
-    static func knownNetworks() async -> [String] {
+    nonisolated static func knownNetworks() async -> [String] {
         let result = await Shell.run("/usr/sbin/networksetup", ["-listpreferredwirelessnetworks", interfaceName])
         guard result.ok else { return [] }
         return result.stdout.split(separator: "\n").dropFirst()

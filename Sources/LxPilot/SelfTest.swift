@@ -56,6 +56,15 @@ extension AppDelegate {
             @MainActor func activeText() -> String {
                 state.activeConfig.flatMap { try? ConfigBuilder.serialize($0) }.map { String(decoding: $0, as: UTF8.self) } ?? ""
             }
+            // Swift 6 traps a main-actor closure that the system calls from another thread, and no
+            // compiler check sees it coming. The monitor's link watcher fires on a queue of its own
+            // after five seconds: surviving it is the check.
+            let monitor = WiFiMonitor()
+            monitor.start { }
+            try? await Task.sleep(nanoseconds: 6_500_000_000)
+            check("Wi-Fi monitor's off-main handlers do not trap", true)
+            _ = monitor
+
             // What the views rely on since the move to Observation: a reader of the settings is not
             // woken by the per-second numbers, a reader of the numbers is.
             final class Flag: @unchecked Sendable { var raised = false }

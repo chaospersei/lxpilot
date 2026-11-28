@@ -64,6 +64,7 @@ enum AppIcon {
 /// It cannot be a template (that would flatten the icon to one colour), so text and bars use
 /// `labelColor` inside the drawing handler: the handler runs with the menu bar's appearance
 /// current, which makes them dark on a light menu bar and light on a dark one.
+@MainActor
 enum MenuBarRenderer {
     private static let height: CGFloat = 22
     private static let iconGap: CGFloat = 3
