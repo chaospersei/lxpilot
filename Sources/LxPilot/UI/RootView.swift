@@ -4,13 +4,38 @@ import LxPilotCore
 // MARK: - Shared look (Liquid Glass: the window is a translucent material, the rail and the start
 // button float as glass, cards are quieter material surfaces so glass is not stacked on glass)
 
+/// The numbers the pages share. A size that appears in one place stays there; these are the ones
+/// that have to agree across files.
+enum Design {
+    /// Corner radius of a card, and of anything that sits on the page like one.
+    static let cardRadius: CGFloat = 18
+    /// Banners across the top of a page.
+    static let bannerRadius: CGFloat = 16
+    /// Small selectable tiles inside a card.
+    static let tileRadius: CGFloat = 12
+    /// Distance from the edge of the page area to its content.
+    static let pageInset: CGFloat = 20
+    /// The window has no title bar and the content runs to its top edge; this much clears the
+    /// traffic lights, which float over the top-left corner of the rail.
+    static let headerTop: CGFloat = 42
+}
+
+extension View {
+    /// Insets of the header on a page that does not scroll as a whole.
+    func pageHeaderInsets(bottom: CGFloat) -> some View {
+        padding(.horizontal, Design.pageInset)
+            .padding(.top, Design.headerTop)
+            .padding(.bottom, bottom)
+    }
+}
+
 struct CardStyle: ViewModifier {
     @Environment(AppState.self) private var state
     var selected = false
     var padding: CGFloat = 16
 
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Design.cardRadius, style: .continuous)
         return content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -140,7 +165,7 @@ struct NoticeBanner: View {
         .frame(maxWidth: 640, alignment: .leading)
         // Material, not glass: the text of an error has to stay readable over any page.
         .background {
-            let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+            let shape = RoundedRectangle(cornerRadius: Design.bannerRadius, style: .continuous)
             shape.fill(.regularMaterial)
                 .overlay(shape.fill((failed ? Color.red : Color.green).opacity(0.12)))
                 .overlay(shape.strokeBorder((failed ? Color.red : Color.green).opacity(0.35), lineWidth: 1))

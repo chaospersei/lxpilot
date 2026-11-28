@@ -14,9 +14,7 @@ struct AppsView: View {
             PageHeader("Приложения") {
                 AddAppMenu()
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 42)
-            .padding(.bottom, 6)
+            .pageHeaderInsets(bottom: 6)
 
             Text("Соединения выбранных приложений (включая их вспомогательные процессы) идут по заданному маршруту независимо от правил профиля и режима Global/Direct. Изменения применяются сразу, без перезапуска ядра на движке lxd.")
                 .font(.system(size: 12))
@@ -99,45 +97,53 @@ struct AppRuleCard: View {
                         .help(rule.path)
                 }
                 Spacer(minLength: 0)
-                Toggle("", isOn: Binding(
-                    get: { rule.enabled },
-                    set: { value in
-                        var updated = rule
-                        updated.enabled = value
-                        Task { await state.updateAppRule(updated) }
-                    }))
-                .toggleStyle(.switch)
-                .controlSize(.small)
-                .labelsHidden()
+                enabledToggle
             }
 
-            HStack(spacing: 10) {
-                Picker("", selection: Binding(
-                    get: { rule.mode },
-                    set: { value in
-                        var updated = rule
-                        updated.mode = value
-                        Task { await state.updateAppRule(updated) }
-                    })) {
-                    ForEach(AppRouteMode.allCases) { mode in
-                        Text(mode.title).tag(mode)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .disabled(!rule.enabled)
-
-                Button {
-                    Task { await state.removeAppRule(rule) }
-                } label: {
-                    Image(systemName: "trash")
-                }
-                .buttonStyle(.borderless)
-                .foregroundStyle(.secondary)
-                .help("Удалить правило")
-            }
+            modeRow
         }
         .card(selected: rule.enabled && rule.mode == .proxy, padding: 14)
         .opacity(rule.enabled ? 1 : 0.7)
+    }
+
+    @ViewBuilder private var enabledToggle: some View {
+        Toggle("", isOn: Binding(
+            get: { rule.enabled },
+            set: { value in
+                var updated = rule
+                updated.enabled = value
+                Task { await state.updateAppRule(updated) }
+            }))
+        .toggleStyle(.switch)
+        .controlSize(.small)
+        .labelsHidden()
+    }
+
+    @ViewBuilder private var modeRow: some View {
+        HStack(spacing: 10) {
+            Picker("", selection: Binding(
+                get: { rule.mode },
+                set: { value in
+                    var updated = rule
+                    updated.mode = value
+                    Task { await state.updateAppRule(updated) }
+                })) {
+                ForEach(AppRouteMode.allCases) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .disabled(!rule.enabled)
+
+            Button {
+                Task { await state.removeAppRule(rule) }
+            } label: {
+                Image(systemName: "trash")
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(.secondary)
+            .help("Удалить правило")
+        }
     }
 }

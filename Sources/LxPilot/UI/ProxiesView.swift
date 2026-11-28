@@ -17,9 +17,7 @@ struct ProxiesView: View {
                 }
                 .disabled(!state.isRunning || state.groups.isEmpty || !state.testingGroups.isEmpty)
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 42)
-            .padding(.bottom, 10)
+            .pageHeaderInsets(bottom: 10)
 
             if !state.isRunning {
                 EmptyHint(icon: "point.3.connected.trianglepath.dotted",
@@ -74,17 +72,7 @@ struct GroupSection: View {
                 }
                 .buttonStyle(.plain)
 
-                if state.testingGroups.contains(group.name) {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Button {
-                        Task { await state.test(group: group) }
-                    } label: {
-                        Image(systemName: "bolt")
-                    }
-                    .buttonStyle(.borderless)
-                    .help("Проверить задержку")
-                }
+                testButton
             }
             if !isCollapsed {
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
@@ -97,6 +85,20 @@ struct GroupSection: View {
             }
         }
         .card()
+    }
+
+    @ViewBuilder private var testButton: some View {
+        if state.testingGroups.contains(group.name) {
+            ProgressView().controlSize(.small)
+        } else {
+            Button {
+                Task { await state.test(group: group) }
+            } label: {
+                Image(systemName: "bolt")
+            }
+            .buttonStyle(.borderless)
+            .help("Проверить задержку")
+        }
     }
 
     private var subtitle: String {
@@ -114,7 +116,7 @@ struct ProxyCard: View {
     let action: () -> Void
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Design.tileRadius, style: .continuous)
         Button(action: action) {
             VStack(alignment: .leading, spacing: 8) {
                 Text(name)

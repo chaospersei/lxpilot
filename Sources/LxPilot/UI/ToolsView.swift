@@ -21,9 +21,7 @@ struct ToolsView: View {
                     .buttonStyle(.borderedProminent)
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 42)
-            .padding(.bottom, 4)
+            .pageHeaderInsets(bottom: 4)
 
             Form {
                 coreSection

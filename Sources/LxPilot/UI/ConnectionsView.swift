@@ -151,62 +151,69 @@ struct ConnectionsView: View {
         let rows = visible(all)
         VStack(alignment: .leading, spacing: 0) {
             PageHeader("Соединения") {
-                Picker("", selection: $filter) {
-                    ForEach(ConnectionFilter.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
-                .disabled(!state.isRunning)
-                TextField("Поиск", text: $query)
-                    .textFieldStyle(.roundedBorder)
-                    .frame(minWidth: 110, idealWidth: 180, maxWidth: 180)
-                Button {
-                    Task { await state.closeAllConnections() }
-                } label: {
-                    Label("Закрыть все", systemImage: "xmark.circle")
-                }
-                .fixedSize()
-                .disabled(!state.isRunning || live.connections.isEmpty)
+                headerControls
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 42)
-            .padding(.bottom, 4)
+            .pageHeaderInsets(bottom: 4)
 
             if !state.isRunning {
                 EmptyHint(icon: "arrow.left.arrow.right", text: "Активные соединения появятся после подключения.")
             } else {
-                Text(summary(all: all, shown: rows.count))
-                    .font(.system(size: 12))
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 10)
-
-                table(rows)
-                    .overlay {
-                        if rows.isEmpty {
-                            EmptyHint(icon: "arrow.left.arrow.right",
-                                      text: all.isEmpty ? "Сейчас соединений нет." : "Под фильтр ничего не подходит.")
-                        }
-                    }
-                    .background(.thinMaterial)
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.primary.opacity(0.08), lineWidth: 1))
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 16)
-
-                if selection.count == 1, let row = rows.first(where: { selection.contains($0.connectionID) }) {
-                    ConnectionDetail(row: row, accent: state.accent) {
-                        Task { await state.closeConnection(row.connectionID) }
-                    } dismiss: {
-                        selection = []
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 16)
-                }
+                content(all: all, rows: rows)
             }
         }
+    }
+
+    /// The page while the core runs: the summary line, the table and the details of the selected row.
+    @ViewBuilder private func content(all: [ConnectionRow], rows: [ConnectionRow]) -> some View {
+        Text(summary(all: all, shown: rows.count))
+            .font(.system(size: 12))
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 10)
+
+        table(rows)
+            .overlay {
+                if rows.isEmpty {
+                    EmptyHint(icon: "arrow.left.arrow.right",
+                              text: all.isEmpty ? "Сейчас соединений нет." : "Под фильтр ничего не подходит.")
+                }
+            }
+            .background(.thinMaterial)
+            .clipShape(RoundedRectangle(cornerRadius: Design.cardRadius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Design.cardRadius, style: .continuous).stroke(Color.primary.opacity(0.08), lineWidth: 1))
+            .padding(.horizontal, 20)
+            .padding(.bottom, 16)
+
+        if selection.count == 1, let row = rows.first(where: { selection.contains($0.connectionID) }) {
+            ConnectionDetail(row: row, accent: state.accent) {
+                Task { await state.closeConnection(row.connectionID) }
+            } dismiss: {
+                selection = []
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 16)
+        }
+    }
+
+    @ViewBuilder private var headerControls: some View {
+        Picker("", selection: $filter) {
+            ForEach(ConnectionFilter.allCases) { Text($0.title).tag($0) }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+        .disabled(!state.isRunning)
+        TextField("Поиск", text: $query)
+            .textFieldStyle(.roundedBorder)
+            .frame(minWidth: 110, idealWidth: 180, maxWidth: 180)
+        Button {
+            Task { await state.closeAllConnections() }
+        } label: {
+            Label("Закрыть все", systemImage: "xmark.circle")
+        }
+        .fixedSize()
+        .disabled(!state.isRunning || live.connections.isEmpty)
     }
 
     private func summary(all: [ConnectionRow], shown: Int) -> String {
@@ -412,28 +419,7 @@ private struct ConnectionDetail: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                ProcessIcon(app: row.app, side: 28)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(row.hostText)
-                        .font(.system(size: 13, weight: .semibold))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .textSelection(.enabled)
-                    Text([row.app?.name, row.connection.networkText, row.proxied ? "через прокси" : "напрямую"]
-                        .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 8)
-                Button("Закрыть соединение", action: close)
-                    .controlSize(.small)
-                Button(action: dismiss) {
-                    Image(systemName: "chevron.down")
-                }
-                .buttonStyle(.borderless)
-                .help("Скрыть подробности")
-            }
+            header
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16, alignment: .topLeading), count: 3),
                       alignment: .leading, spacing: 8) {
                 ForEach(fields, id: \.0) { field in
@@ -453,5 +439,30 @@ private struct ConnectionDetail: View {
             }
         }
         .card(padding: 14)
+    }
+
+    @ViewBuilder private var header: some View {
+        HStack(spacing: 10) {
+            ProcessIcon(app: row.app, side: 28)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(row.hostText)
+                    .font(.system(size: 13, weight: .semibold))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .textSelection(.enabled)
+                Text([row.app?.name, row.connection.networkText, row.proxied ? "через прокси" : "напрямую"]
+                    .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            Button("Закрыть соединение", action: close)
+                .controlSize(.small)
+            Button(action: dismiss) {
+                Image(systemName: "chevron.down")
+            }
+            .buttonStyle(.borderless)
+            .help("Скрыть подробности")
+        }
     }
 }

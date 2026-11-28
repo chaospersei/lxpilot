@@ -12,24 +12,9 @@ struct ProfilesView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             PageHeader("Профили") {
-                Button {
-                    Task {
-                        for profile in state.profiles where profile.url != nil { await update(profile) }
-                    }
-                } label: {
-                    Label("Обновить все", systemImage: "arrow.triangle.2.circlepath")
-                }
-                .disabled(!state.profiles.contains(where: { $0.url != nil }) || !updating.isEmpty)
-                Button {
-                    showingAdd = true
-                } label: {
-                    Label("Добавить", systemImage: "plus")
-                }
-                .buttonStyle(.borderedProminent)
+                headerButtons
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 42)
-            .padding(.bottom, 10)
+            .pageHeaderInsets(bottom: 10)
 
             if state.profiles.isEmpty {
                 EmptyHint(icon: "folder.badge.plus",
@@ -52,6 +37,23 @@ struct ProfilesView: View {
             AddProfileSheet()
                 .environment(state)
         }
+    }
+
+    @ViewBuilder private var headerButtons: some View {
+        Button {
+            Task {
+                for profile in state.profiles where profile.url != nil { await update(profile) }
+            }
+        } label: {
+            Label("Обновить все", systemImage: "arrow.triangle.2.circlepath")
+        }
+        .disabled(!state.profiles.contains(where: { $0.url != nil }) || !updating.isEmpty)
+        Button {
+            showingAdd = true
+        } label: {
+            Label("Добавить", systemImage: "plus")
+        }
+        .buttonStyle(.borderedProminent)
     }
 
     @MainActor
@@ -88,54 +90,66 @@ struct ProfileCard: View {
                 if isUpdating {
                     ProgressView().controlSize(.small)
                 } else {
-                    Menu {
-                        if profile.url != nil {
-                            Button("Обновить", action: onUpdate)
-                        }
-                        Button("Открыть конфиг в редакторе") {
-                            Desktop.open(profile.fileURL)
-                        }
-                        Button("Показать в Finder") {
-                            Desktop.revealInFinder(profile.fileURL)
-                        }
-                        Divider()
-                        Button("Удалить", role: .destructive) {
-                            state.deleteProfile(profile)
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis")
-                    }
-                    .menuStyle(.borderlessButton)
-                    .menuIndicator(.hidden)
-                    .fixedSize()
+                    actionsMenu
                 }
             }
 
-            if let total = profile.total, total > 0 {
-                let used = (profile.upload ?? 0) + (profile.download ?? 0)
-                ProgressView(value: min(Double(used) / Double(total), 1))
-                Text("\(formatBytes(used)) из \(formatBytes(total))")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            traffic
 
-            HStack(spacing: 12) {
-                Label("\(profile.nodeCount)", systemImage: "server.rack")
-                Label(profile.updatedAt.formatted(date: .abbreviated, time: .shortened), systemImage: "clock")
-                if let expire = profile.expire {
-                    Label(expire.formatted(date: .abbreviated, time: .omitted), systemImage: "calendar")
-                }
-                Spacer(minLength: 0)
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
+            facts
         }
         .card(selected: selected)
         .contentShape(Rectangle())
         .onTapGesture {
             Task { await state.selectProfile(profile) }
         }
+    }
+
+    @ViewBuilder private var actionsMenu: some View {
+        Menu {
+            if profile.url != nil {
+                Button("Обновить", action: onUpdate)
+            }
+            Button("Открыть конфиг в редакторе") {
+                Desktop.open(profile.fileURL)
+            }
+            Button("Показать в Finder") {
+                Desktop.revealInFinder(profile.fileURL)
+            }
+            Divider()
+            Button("Удалить", role: .destructive) {
+                state.deleteProfile(profile)
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+    }
+
+    @ViewBuilder private var traffic: some View {
+        if let total = profile.total, total > 0 {
+            let used = (profile.upload ?? 0) + (profile.download ?? 0)
+            ProgressView(value: min(Double(used) / Double(total), 1))
+            Text("\(formatBytes(used)) из \(formatBytes(total))")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder private var facts: some View {
+        HStack(spacing: 12) {
+            Label("\(profile.nodeCount)", systemImage: "server.rack")
+            Label(profile.updatedAt.formatted(date: .abbreviated, time: .shortened), systemImage: "clock")
+            if let expire = profile.expire {
+                Label(expire.formatted(date: .abbreviated, time: .omitted), systemImage: "calendar")
+            }
+            Spacer(minLength: 0)
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
     }
 }
 
@@ -154,22 +168,7 @@ struct AddProfileSheet: View {
             Text("Новый профиль")
                 .font(.system(size: 17, weight: .semibold))
 
-            TextField("Название (необязательно)", text: $name)
-                .textFieldStyle(.roundedBorder)
-
-            TextField("URL подписки: https://…", text: $url)
-                .textFieldStyle(.roundedBorder)
-
-            Text("…или вставьте конфиг sing-box (JSON), конфиг AmneziaWG / WireGuard (.conf), ссылку vpn:// из Amnezia либо ссылки vless:// / trojan:// / ss:// / hysteria2://, по одной в строке. QR-код читается с картинки: из файла, перетаскиванием или из буфера обмена (снимок области экрана — ⌃⇧⌘4).")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            TextEditor(text: $text)
-                .font(.system(size: 11, design: .monospaced))
-                .frame(height: 170)
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.primary.opacity(0.15)))
-                .disabled(!url.trimmingCharacters(in: .whitespaces).isEmpty)
+            fields
 
             if let failure {
                 Text(failure)
@@ -178,18 +177,7 @@ struct AddProfileSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            HStack {
-                Button("Из буфера обмена") { paste() }
-                Button("Из файла или QR…") { pickFile() }
-                Spacer()
-                if working { ProgressView().controlSize(.small) }
-                Button("Отмена") { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                Button("Добавить") { add() }
-                    .buttonStyle(.borderedProminent)
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(working || (url.trimmingCharacters(in: .whitespaces).isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
-            }
+            buttons
         }
         .padding(22)
         .frame(width: 560)
@@ -198,6 +186,40 @@ struct AddProfileSheet: View {
             guard !files.isEmpty else { return false }
             load(files: files)
             return true
+        }
+    }
+
+    @ViewBuilder private var fields: some View {
+        TextField("Название (необязательно)", text: $name)
+            .textFieldStyle(.roundedBorder)
+
+        TextField("URL подписки: https://…", text: $url)
+            .textFieldStyle(.roundedBorder)
+
+        Text("…или вставьте конфиг sing-box (JSON), конфиг AmneziaWG / WireGuard (.conf), ссылку vpn:// из Amnezia либо ссылки vless:// / trojan:// / ss:// / hysteria2://, по одной в строке. QR-код читается с картинки: из файла, перетаскиванием или из буфера обмена (снимок области экрана — ⌃⇧⌘4).")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+
+        TextEditor(text: $text)
+            .font(.system(size: 11, design: .monospaced))
+            .frame(height: 170)
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.primary.opacity(0.15)))
+            .disabled(!url.trimmingCharacters(in: .whitespaces).isEmpty)
+    }
+
+    @ViewBuilder private var buttons: some View {
+        HStack {
+            Button("Из буфера обмена") { paste() }
+            Button("Из файла или QR…") { pickFile() }
+            Spacer()
+            if working { ProgressView().controlSize(.small) }
+            Button("Отмена") { dismiss() }
+                .keyboardShortcut(.cancelAction)
+            Button("Добавить") { add() }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
+                .disabled(working || (url.trimmingCharacters(in: .whitespaces).isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
         }
     }
 

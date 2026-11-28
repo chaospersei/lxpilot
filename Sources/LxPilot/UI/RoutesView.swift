@@ -19,20 +19,9 @@ struct RoutesView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             PageHeader("Маршруты") {
-                Button {
-                    var updated = state.settings.routing
-                    let scenario = RouteScenario(name: uniqueName("Сценарий"))
-                    updated.scenarios.append(scenario)
-                    state.setRouting(updated)
-                    selection = .scenario(scenario.id)
-                } label: {
-                    Label("Сценарий", systemImage: "plus")
-                }
-                .buttonStyle(.borderedProminent)
+                addScenarioButton
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 42)
-            .padding(.bottom, 6)
+            .pageHeaderInsets(bottom: 6)
 
             Text("Сценарий — переключаемая группа правил: он появляется в «Режиме маршрутизации» на панели, его правила действуют, пока он выбран. Общие правила действуют всегда. Правила идут сверху вниз, первое совпавшее решает; что не совпало, идёт по правилам профиля (они ниже правил редактора) или по запасному маршруту сценария.")
                 .font(.system(size: 12))
@@ -42,36 +31,57 @@ struct RoutesView: View {
                 .padding(.bottom, 12)
 
             HStack(alignment: .top, spacing: 14) {
-                ScrollView {
-                    VStack(spacing: 10) {
-                        ForEach(state.settings.routing.scenarios) { scenario in
-                            ScenarioTile(scenario: scenario, selected: current == .scenario(scenario.id))
-                                .onTapGesture { selection = .scenario(scenario.id) }
-                        }
-                        ProfileTile(selected: current == .profile)
-                            .onTapGesture { selection = .profile }
-                        RuleSetsCard(ruleSets: routing.ruleSets)
-                        TunExclusionsCard(exclude: routing.tunExclude)
-                    }
-                    .padding(.bottom, 20)
-                }
-                .frame(width: 290)
+                sidebar
 
-                if current == .profile {
-                    ProfileRulesView()
-                } else if case .scenario(let id) = current,
-                          let index = state.settings.routing.scenarios.firstIndex(where: { $0.id == id }) {
-                    ScenarioEditor(scenario: routing.scenarios[index]) {
-                        var updated = state.settings.routing
-                        updated.scenarios.remove(at: index)
-                        state.setRouting(updated)
-                        selection = nil
-                    }
-                } else {
-                    EmptyHint(icon: "arrow.triangle.swap", text: "Выберите группу слева или добавьте сценарий.")
-                }
+                detail
             }
             .padding(.horizontal, 20)
+        }
+    }
+
+    @ViewBuilder private var addScenarioButton: some View {
+        Button {
+            var updated = state.settings.routing
+            let scenario = RouteScenario(name: uniqueName("Сценарий"))
+            updated.scenarios.append(scenario)
+            state.setRouting(updated)
+            selection = .scenario(scenario.id)
+        } label: {
+            Label("Сценарий", systemImage: "plus")
+        }
+        .buttonStyle(.borderedProminent)
+    }
+
+    @ViewBuilder private var sidebar: some View {
+        ScrollView {
+            VStack(spacing: 10) {
+                ForEach(state.settings.routing.scenarios) { scenario in
+                    ScenarioTile(scenario: scenario, selected: current == .scenario(scenario.id))
+                        .onTapGesture { selection = .scenario(scenario.id) }
+                }
+                ProfileTile(selected: current == .profile)
+                    .onTapGesture { selection = .profile }
+                RuleSetsCard(ruleSets: routing.ruleSets)
+                TunExclusionsCard(exclude: routing.tunExclude)
+            }
+            .padding(.bottom, 20)
+        }
+        .frame(width: 290)
+    }
+
+    @ViewBuilder private var detail: some View {
+        if current == .profile {
+            ProfileRulesView()
+        } else if case .scenario(let id) = current,
+                  let index = state.settings.routing.scenarios.firstIndex(where: { $0.id == id }) {
+            ScenarioEditor(scenario: routing.scenarios[index]) {
+                var updated = state.settings.routing
+                updated.scenarios.remove(at: index)
+                state.setRouting(updated)
+                selection = nil
+            }
+        } else {
+            EmptyHint(icon: "arrow.triangle.swap", text: "Выберите группу слева или добавьте сценарий.")
         }
     }
 
@@ -143,70 +153,82 @@ struct ScenarioEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
-                if scenario.isCommon {
-                    Text(scenario.name)
-                        .font(.system(size: 15, weight: .semibold))
-                } else {
-                    NameField(text: $scenario.name)
-                    Toggle("Включён", isOn: $scenario.enabled)
-                        .toggleStyle(.switch)
-                        .controlSize(.small)
-                }
-                Spacer()
-                if !scenario.isCommon, state.isRunning, state.modeList.contains(where: { $0.lowercased() == scenario.name.lowercased() }) {
-                    Button("Выбрать режим") { Task { await state.setMode(scenario.name) } }
-                        .disabled(state.mode.lowercased() == scenario.name.lowercased())
-                }
-                Button {
-                    var updated = scenario
-                    updated.rules.append(RouteRule())
-                    scenario = updated
-                } label: {
-                    Label("Правило", systemImage: "plus")
-                }
-                if !scenario.isCommon {
-                    Button(role: .destructive, action: onDelete) {
-                        Image(systemName: "trash")
-                    }
-                    .help("Удалить сценарий")
-                }
-            }
+            toolbar
 
-            if !scenario.isCommon {
-                HStack(spacing: 8) {
-                    Text("Всё остальное в этом сценарии:")
-                        .foregroundStyle(.secondary)
-                    TargetPicker(target: $scenario.fallback, allowBlock: true)
-                        .frame(width: 180)
-                }
-                .font(.system(size: 12))
-            }
+            fallbackRow
 
-            if scenario.rules.isEmpty {
-                EmptyHint(icon: "list.bullet.rectangle", text: "Правил пока нет. Добавьте правило: что совпадает и куда направить.")
-                    .frame(minHeight: 160)
-            } else {
-                List {
-                    ForEach($scenario.rules) { $rule in
-                        RuleRow(rule: $rule) {
-                            scenario.rules.removeAll { $0.id == rule.id }
-                        }
-                        .listRowSeparator(.hidden)
-                        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-                    }
-                    .onMove { from, to in scenario.rules.move(fromOffsets: from, toOffset: to) }
-                }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
-                Text("Перетаскивайте правила, чтобы менять порядок. Значения перечисляйте через запятую; изменения применяются к ядру через секунду после правки.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            rulesList
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .card()
         .padding(.bottom, 20)
+    }
+
+    @ViewBuilder private var toolbar: some View {
+        HStack(spacing: 12) {
+            if scenario.isCommon {
+                Text(scenario.name)
+                    .font(.system(size: 15, weight: .semibold))
+            } else {
+                NameField(text: $scenario.name)
+                Toggle("Включён", isOn: $scenario.enabled)
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+            }
+            Spacer()
+            if !scenario.isCommon, state.isRunning, state.modeList.contains(where: { $0.lowercased() == scenario.name.lowercased() }) {
+                Button("Выбрать режим") { Task { await state.setMode(scenario.name) } }
+                    .disabled(state.mode.lowercased() == scenario.name.lowercased())
+            }
+            Button {
+                var updated = scenario
+                updated.rules.append(RouteRule())
+                scenario = updated
+            } label: {
+                Label("Правило", systemImage: "plus")
+            }
+            if !scenario.isCommon {
+                Button(role: .destructive, action: onDelete) {
+                    Image(systemName: "trash")
+                }
+                .help("Удалить сценарий")
+            }
+        }
+    }
+
+    @ViewBuilder private var fallbackRow: some View {
+        if !scenario.isCommon {
+            HStack(spacing: 8) {
+                Text("Всё остальное в этом сценарии:")
+                    .foregroundStyle(.secondary)
+                TargetPicker(target: $scenario.fallback, allowBlock: true)
+                    .frame(width: 180)
+            }
+            .font(.system(size: 12))
+        }
+    }
+
+    @ViewBuilder private var rulesList: some View {
+        if scenario.rules.isEmpty {
+            EmptyHint(icon: "list.bullet.rectangle", text: "Правил пока нет. Добавьте правило: что совпадает и куда направить.")
+                .frame(minHeight: 160)
+        } else {
+            List {
+                ForEach($scenario.rules) { $rule in
+                    RuleRow(rule: $rule) {
+                        scenario.rules.removeAll { $0.id == rule.id }
+                    }
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                }
+                .onMove { from, to in scenario.rules.move(fromOffsets: from, toOffset: to) }
+            }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            Text("Перетаскивайте правила, чтобы менять порядок. Значения перечисляйте через запятую; изменения применяются к ядру через секунду после правки.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
     }
 }
 
@@ -336,43 +358,51 @@ struct RuleSetsCard: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            ForEach($ruleSets) { $source in
-                HStack(spacing: 6) {
-                    Toggle("", isOn: $source.enabled).toggleStyle(.checkbox).labelsHidden()
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(source.tag).font(.system(size: 12, weight: .medium, design: .monospaced))
-                        Text(source.url).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                    }
-                    Spacer(minLength: 0)
-                    Button { ruleSets.removeAll { $0.id == source.id } } label: { Image(systemName: "trash") }
-                        .buttonStyle(.borderless)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            TextField("тег, например geosite-ru", text: $tag)
-                .textFieldStyle(.roundedBorder)
-                .font(.system(size: 12, design: .monospaced))
-            TextField("URL .srs или .json", text: $url)
-                .textFieldStyle(.roundedBorder)
-                .font(.system(size: 12, design: .monospaced))
-            HStack {
-                Spacer()
-                Button("Добавить набор") {
-                    let cleanTag = tag.trimmingCharacters(in: .whitespaces)
-                    let cleanURL = url.trimmingCharacters(in: .whitespaces)
-                    guard !cleanTag.isEmpty, URL(string: cleanURL)?.scheme != nil else { return }
-                    let format = cleanURL.lowercased().hasSuffix(".json") ? "source" : "binary"
-                    ruleSets.append(RuleSetSource(tag: cleanTag, url: cleanURL, format: format))
-                    tag = ""
-                    url = ""
-                }
-                .disabled(tag.trimmingCharacters(in: .whitespaces).isEmpty || URL(string: url)?.scheme == nil)
-            }
+            sources
+            addForm
             Text("Скачиваются ядром напрямую и обновляются раз в сутки.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
         .card(padding: 12)
+    }
+
+    @ViewBuilder private var sources: some View {
+        ForEach($ruleSets) { $source in
+            HStack(spacing: 6) {
+                Toggle("", isOn: $source.enabled).toggleStyle(.checkbox).labelsHidden()
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(source.tag).font(.system(size: 12, weight: .medium, design: .monospaced))
+                    Text(source.url).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                }
+                Spacer(minLength: 0)
+                Button { ruleSets.removeAll { $0.id == source.id } } label: { Image(systemName: "trash") }
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder private var addForm: some View {
+        TextField("тег, например geosite-ru", text: $tag)
+            .textFieldStyle(.roundedBorder)
+            .font(.system(size: 12, design: .monospaced))
+        TextField("URL .srs или .json", text: $url)
+            .textFieldStyle(.roundedBorder)
+            .font(.system(size: 12, design: .monospaced))
+        HStack {
+            Spacer()
+            Button("Добавить набор") {
+                let cleanTag = tag.trimmingCharacters(in: .whitespaces)
+                let cleanURL = url.trimmingCharacters(in: .whitespaces)
+                guard !cleanTag.isEmpty, URL(string: cleanURL)?.scheme != nil else { return }
+                let format = cleanURL.lowercased().hasSuffix(".json") ? "source" : "binary"
+                ruleSets.append(RuleSetSource(tag: cleanTag, url: cleanURL, format: format))
+                tag = ""
+                url = ""
+            }
+            .disabled(tag.trimmingCharacters(in: .whitespaces).isEmpty || URL(string: url)?.scheme == nil)
+        }
     }
 }
 
@@ -480,24 +510,7 @@ struct ProfileRulesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
-                Text("Правила профиля")
-                    .font(.system(size: 15, weight: .semibold))
-                if let name = state.currentProfile?.name {
-                    Text(name).foregroundStyle(.secondary).lineLimit(1)
-                }
-                Spacer()
-                Toggle("Заменять правилами редактора", isOn: replace)
-                    .toggleStyle(.switch)
-                    .controlSize(.small)
-                    .help("Правила профиля, которые редактор умеет выражать, не передаются ядру — действуют только их копии в редакторе. Остальные правила профиля остаются.")
-                Button {
-                    state.importProfileRules()
-                } label: {
-                    Label("Импортировать в редактор", systemImage: "square.and.arrow.down")
-                }
-                .disabled(!rules.contains { $0.converted != nil })
-            }
+            header
 
             Text("Ядро получает правила профиля как есть. Блок редактора и правил приложений вставляется перед первым маршрутизирующим правилом профиля (отмечено ниже), поэтому редактор решает раньше профиля, а профиль подхватывает то, что не совпало. Импорт копирует в редактор правила с одним условием; правила с несколькими условиями, логические и действия lx остаются в профиле.")
                 .font(.system(size: 12))
@@ -508,28 +521,7 @@ struct ProfileRulesView: View {
                 EmptyHint(icon: "doc.text", text: state.currentProfile == nil ? "Профиль не выбран." : "В профиле нет правил маршрутизации.")
                     .frame(minHeight: 160)
             } else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 6) {
-                        ForEach(rules) { rule in
-                            if rule.id == insertAt { InsertionMarker() }
-                            ProfileRuleRow(rule: rule, replaced: state.settings.routing.replaceProfileRules && rule.converted != nil)
-                        }
-                        if insertAt >= rules.count { InsertionMarker() }
-                        if let final {
-                            HStack(spacing: 8) {
-                                Text("").frame(width: 24)
-                                Text("всё остальное (final)")
-                                    .font(.system(size: 12, design: .monospaced))
-                                    .foregroundStyle(.secondary)
-                                Spacer(minLength: 0)
-                                Text("→ " + final)
-                                    .font(.system(size: 12, weight: .medium))
-                            }
-                            .padding(.vertical, 2)
-                        }
-                    }
-                    .padding(.trailing, 6)
-                }
+                rulesScroll
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -537,6 +529,52 @@ struct ProfileRulesView: View {
         .padding(.bottom, 20)
         // The file may have been edited outside the app since the page was last shown.
         .onAppear { state.refreshProfileSnapshot() }
+    }
+
+    @ViewBuilder private var header: some View {
+        HStack(spacing: 12) {
+            Text("Правила профиля")
+                .font(.system(size: 15, weight: .semibold))
+            if let name = state.currentProfile?.name {
+                Text(name).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer()
+            Toggle("Заменять правилами редактора", isOn: replace)
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .help("Правила профиля, которые редактор умеет выражать, не передаются ядру — действуют только их копии в редакторе. Остальные правила профиля остаются.")
+            Button {
+                state.importProfileRules()
+            } label: {
+                Label("Импортировать в редактор", systemImage: "square.and.arrow.down")
+            }
+            .disabled(!rules.contains { $0.converted != nil })
+        }
+    }
+
+    @ViewBuilder private var rulesScroll: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 6) {
+                ForEach(rules) { rule in
+                    if rule.id == insertAt { InsertionMarker() }
+                    ProfileRuleRow(rule: rule, replaced: state.settings.routing.replaceProfileRules && rule.converted != nil)
+                }
+                if insertAt >= rules.count { InsertionMarker() }
+                if let final {
+                    HStack(spacing: 8) {
+                        Text("").frame(width: 24)
+                        Text("всё остальное (final)")
+                            .font(.system(size: 12, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                        Spacer(minLength: 0)
+                        Text("→ " + final)
+                            .font(.system(size: 12, weight: .medium))
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
+            .padding(.trailing, 6)
+        }
     }
 }
 

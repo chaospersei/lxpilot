@@ -31,24 +31,7 @@ struct AboutView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let icon = AppIcon.full {
-                Image(nsImage: icon)
-                    .resizable()
-                    .interpolation(.high)
-                    .frame(width: 96, height: 96)
-            }
-            Text("LxPilot")
-                .font(.system(size: 22, weight: .semibold))
-                .padding(.top, 8)
-            Text(AppInfo.versionLine)
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-                .textSelection(.enabled)
-                .padding(.top, 2)
-            Text("Клиент macOS для ядра sing-box-lx")
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-                .padding(.top, 10)
+            heading
 
             VStack(spacing: 0) {
                 row("Автор") { link(AppInfo.author, url: AppInfo.authorURL) }
@@ -71,6 +54,27 @@ struct AboutView: View {
         .background(WindowMaterial().ignoresSafeArea())
         .tint(state.accent)
         .preferredColorScheme(state.settings.appearance.colorScheme)
+    }
+
+    @ViewBuilder private var heading: some View {
+        if let icon = AppIcon.full {
+            Image(nsImage: icon)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 96, height: 96)
+        }
+        Text("LxPilot")
+            .font(.system(size: 22, weight: .semibold))
+            .padding(.top, 8)
+        Text(AppInfo.versionLine)
+            .font(.system(size: 12))
+            .foregroundStyle(.secondary)
+            .textSelection(.enabled)
+            .padding(.top, 2)
+        Text("Клиент macOS для ядра sing-box-lx")
+            .font(.system(size: 12))
+            .foregroundStyle(.secondary)
+            .padding(.top, 10)
     }
 
     private func row<Value: View>(_ title: String, @ViewBuilder value: () -> Value) -> some View {

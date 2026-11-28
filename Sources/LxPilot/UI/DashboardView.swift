@@ -53,7 +53,7 @@ struct FailureBanner: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.red.opacity(0.10)))
+        .background(RoundedRectangle(cornerRadius: Design.bannerRadius, style: .continuous).fill(Color.red.opacity(0.10)))
     }
 }
 
@@ -71,40 +71,44 @@ struct SpeedCard: View {
                     .foregroundStyle(state.accent)
             }
             .font(.system(size: 12, weight: .medium, design: .monospaced))
-            // X is the position in the 60-point window, not the sample id: ids keep growing across
-            // sessions while the window is reseeded with 0…59, which would squash the plot to one edge.
-            Chart {
-                ForEach(Array(live.speedHistory.enumerated()), id: \.element.id) { index, sample in
-                    AreaMark(x: .value("t", index), y: .value("Загрузка", sample.down))
-                        .foregroundStyle(LinearGradient(
-                            colors: [state.accent.opacity(0.35), state.accent.opacity(0.02)],
-                            startPoint: .top, endPoint: .bottom))
-                        .interpolationMethod(.monotone)
-                    LineMark(x: .value("t", index), y: .value("Загрузка", sample.down), series: .value("s", "down"))
-                        .foregroundStyle(state.accent)
-                        .interpolationMethod(.monotone)
-                    LineMark(x: .value("t", index), y: .value("Отдача", sample.up), series: .value("s", "up"))
-                        .foregroundStyle(Color.orange)
-                        .interpolationMethod(.monotone)
-                }
+            speedChart
+        }
+        .card()
+    }
+
+    @ViewBuilder private var speedChart: some View {
+        // X is the position in the 60-point window, not the sample id: ids keep growing across
+        // sessions while the window is reseeded with 0…59, which would squash the plot to one edge.
+        Chart {
+            ForEach(Array(live.speedHistory.enumerated()), id: \.element.id) { index, sample in
+                AreaMark(x: .value("t", index), y: .value("Загрузка", sample.down))
+                    .foregroundStyle(LinearGradient(
+                        colors: [state.accent.opacity(0.35), state.accent.opacity(0.02)],
+                        startPoint: .top, endPoint: .bottom))
+                    .interpolationMethod(.monotone)
+                LineMark(x: .value("t", index), y: .value("Загрузка", sample.down), series: .value("s", "down"))
+                    .foregroundStyle(state.accent)
+                    .interpolationMethod(.monotone)
+                LineMark(x: .value("t", index), y: .value("Отдача", sample.up), series: .value("s", "up"))
+                    .foregroundStyle(Color.orange)
+                    .interpolationMethod(.monotone)
             }
-            .chartXScale(domain: 0...59)
-            .chartXAxis(.hidden)
-            .chartLegend(.hidden)
-            .chartYAxis {
-                AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { value in
-                    AxisGridLine()
-                    AxisValueLabel {
-                        if let number = value.as(Double.self) {
-                            Text(formatSpeed(number))
-                                .font(.system(size: 9))
-                        }
+        }
+        .chartXScale(domain: 0...59)
+        .chartXAxis(.hidden)
+        .chartLegend(.hidden)
+        .chartYAxis {
+            AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { value in
+                AxisGridLine()
+                AxisValueLabel {
+                    if let number = value.as(Double.self) {
+                        Text(formatSpeed(number))
+                            .font(.system(size: 9))
                     }
                 }
             }
-            .frame(height: 130)
         }
-        .card()
+        .frame(height: 130)
     }
 }
 
@@ -123,21 +127,7 @@ struct CurrentProxyCard: View {
                 Text("Текущий прокси")
                     .font(.system(size: 13, weight: .semibold))
                 Spacer(minLength: 0)
-                Button {
-                    Task {
-                        await state.probeProxy()
-                        await state.refreshIP()
-                    }
-                } label: {
-                    if state.probing || state.ipLoading {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Image(systemName: "arrow.clockwise")
-                    }
-                }
-                .buttonStyle(.borderless)
-                .disabled(!state.isRunning || state.probing || state.ipLoading)
-                .help("Проверить заново: запрос по HTTPS через прокси и внешний IP")
+                refreshButton
             }
             HStack(spacing: 6) {
                 Text(node?.tag ?? (state.isRunning ? "…" : "Ядро не запущено"))
@@ -157,6 +147,24 @@ struct CurrentProxyCard: View {
         }
         .frame(minHeight: 118, alignment: .topLeading)
         .card(selected: state.isRunning && (state.proxyProbe?.ok ?? false))
+    }
+
+    @ViewBuilder private var refreshButton: some View {
+        Button {
+            Task {
+                await state.probeProxy()
+                await state.refreshIP()
+            }
+        } label: {
+            if state.probing || state.ipLoading {
+                ProgressView().controlSize(.small)
+            } else {
+                Image(systemName: "arrow.clockwise")
+            }
+        }
+        .buttonStyle(.borderless)
+        .disabled(!state.isRunning || state.probing || state.ipLoading)
+        .help("Проверить заново: запрос по HTTPS через прокси и внешний IP")
     }
 
     private var lampColor: Color {

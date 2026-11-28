@@ -34,27 +34,31 @@ struct StatusPopoverView: View {
                     connectionsSection
                 }
             } else {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 8) {
-                        Circle().fill(Color.gray).frame(width: 8, height: 8)
-                        Text("Ядро остановлено")
-                            .font(.system(size: 12, weight: .semibold))
-                    }
-                    if let planned = state.plannedNode {
-                        row("Подключится к", planned.tag)
-                        row("Протокол", planned.protocolText)
-                        row("Сервер", planned.serverText)
-                    } else {
-                        Text(state.currentProfile == nil ? "Профиль не выбран" : "В профиле нет узлов")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
-                    }
-                }
+                stoppedCard
             }
         }
         .padding(14)
         .frame(width: 400)
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private var stoppedCard: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Circle().fill(Color.gray).frame(width: 8, height: 8)
+                Text("Ядро остановлено")
+                    .font(.system(size: 12, weight: .semibold))
+            }
+            if let planned = state.plannedNode {
+                row("Подключится к", planned.tag)
+                row("Протокол", planned.protocolText)
+                row("Сервер", planned.serverText)
+            } else {
+                Text(state.currentProfile == nil ? "Профиль не выбран" : "В профиле нет узлов")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 
     private var chart: some View {

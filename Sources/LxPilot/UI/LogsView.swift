@@ -23,34 +23,9 @@ struct LogsView: View {
         let visible = rows
         VStack(alignment: .leading, spacing: 0) {
             PageHeader("Логи") {
-                Picker("", selection: $level) {
-                    ForEach(levels, id: \.self) { item in
-                        Text(item == "all" ? "Все уровни" : item).tag(item)
-                    }
-                }
-                .labelsHidden()
-                .frame(width: 130)
-                TextField("Поиск", text: $query)
-                    .textFieldStyle(.roundedBorder)
-                    .frame(width: 180)
-                Toggle("Следить", isOn: $follow)
-                    .toggleStyle(.checkbox)
-                Button {
-                    Desktop.open(Paths.lxdLog(root: state.settings.tunEnabled))
-                } label: {
-                    Image(systemName: "doc.text.magnifyingglass")
-                }
-                .help("Открыть журнал демона lxd (lxd.log)")
-                Button {
-                    logStore.clear()
-                } label: {
-                    Image(systemName: "trash")
-                }
-                .help("Очистить")
+                headerControls
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 42)
-            .padding(.bottom, 10)
+            .pageHeaderInsets(bottom: 10)
 
             if visible.isEmpty {
                 EmptyHint(icon: "doc.text", text: state.isRunning ? "Записей пока нет." : "Лог ядра появится после подключения.")
@@ -74,6 +49,33 @@ struct LogsView: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder private var headerControls: some View {
+        Picker("", selection: $level) {
+            ForEach(levels, id: \.self) { item in
+                Text(item == "all" ? "Все уровни" : item).tag(item)
+            }
+        }
+        .labelsHidden()
+        .frame(width: 130)
+        TextField("Поиск", text: $query)
+            .textFieldStyle(.roundedBorder)
+            .frame(width: 180)
+        Toggle("Следить", isOn: $follow)
+            .toggleStyle(.checkbox)
+        Button {
+            Desktop.open(Paths.lxdLog(root: state.settings.tunEnabled))
+        } label: {
+            Image(systemName: "doc.text.magnifyingglass")
+        }
+        .help("Открыть журнал демона lxd (lxd.log)")
+        Button {
+            logStore.clear()
+        } label: {
+            Image(systemName: "trash")
+        }
+        .help("Очистить")
     }
 }
 

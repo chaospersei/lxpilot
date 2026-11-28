@@ -14,9 +14,7 @@ struct NetworksView: View {
             PageHeader("Сети") {
                 AddNetworkMenu(manualEntry: $manualEntry)
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 42)
-            .padding(.bottom, 6)
+            .pageHeaderInsets(bottom: 6)
 
             Text(state.settings.wifiMode == .routing
                  ? "Ядро работает в любой сети, а сеть Wi-Fi решает, куда идут маршруты: через VPN по обычным правилам или все напрямую. Пока новая сеть не опознана, действуют обычные правила. Правила работают, пока LxPilot запущен."
@@ -33,18 +31,7 @@ struct NetworksView: View {
                     CurrentNetworkCard()
                     DefaultNetworkCard()
                     if manualEntry { manualRow }
-                    if state.settings.wifiRules.isEmpty {
-                        EmptyHint(icon: "wifi",
-                                  text: "Добавьте сеть: текущую, одну из сохранённых на этом Mac или по имени. Затем выберите, что делать при входе в неё. Для всех прочих сетей действует выбор в плитке «Остальные сети».")
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, 30)
-                    } else {
-                        LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
-                            ForEach(state.settings.wifiRules) { rule in
-                                WiFiRuleCard(rule: rule)
-                            }
-                        }
-                    }
+                    rulesGrid
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 30)
@@ -53,6 +40,21 @@ struct NetworksView: View {
         .task {
             await state.refreshWiFi()
             await state.loadKnownNetworks()
+        }
+    }
+
+    @ViewBuilder private var rulesGrid: some View {
+        if state.settings.wifiRules.isEmpty {
+            EmptyHint(icon: "wifi",
+                      text: "Добавьте сеть: текущую, одну из сохранённых на этом Mac или по имени. Затем выберите, что делать при входе в неё. Для всех прочих сетей действует выбор в плитке «Остальные сети».")
+                .frame(maxWidth: .infinity)
+                .padding(.top, 30)
+        } else {
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
+                ForEach(state.settings.wifiRules) { rule in
+                    WiFiRuleCard(rule: rule)
+                }
+            }
         }
     }
 
@@ -271,45 +273,53 @@ struct WiFiRuleCard: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
-                Toggle("", isOn: Binding(
-                    get: { rule.enabled },
-                    set: { value in
-                        var updated = rule
-                        updated.enabled = value
-                        Task { await state.updateWiFiRule(updated) }
-                    }))
-                .toggleStyle(.switch)
-                .controlSize(.small)
-                .labelsHidden()
+                enabledToggle
             }
 
-            HStack(spacing: 10) {
-                Picker("", selection: Binding(
-                    get: { rule.action },
-                    set: { value in
-                        var updated = rule
-                        updated.action = value
-                        Task { await state.updateWiFiRule(updated) }
-                    })) {
-                    ForEach(WiFiAction.allCases) { action in
-                        Text(action.title(in: state.settings.wifiMode)).tag(action)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .disabled(!rule.enabled)
-
-                Button {
-                    Task { await state.removeWiFiRule(rule) }
-                } label: {
-                    Image(systemName: "trash")
-                }
-                .buttonStyle(.borderless)
-                .foregroundStyle(.secondary)
-                .help("Удалить правило")
-            }
+            actionRow
         }
         .card(selected: rule.enabled && current, padding: 14)
         .opacity(rule.enabled ? 1 : 0.7)
+    }
+
+    @ViewBuilder private var enabledToggle: some View {
+        Toggle("", isOn: Binding(
+            get: { rule.enabled },
+            set: { value in
+                var updated = rule
+                updated.enabled = value
+                Task { await state.updateWiFiRule(updated) }
+            }))
+        .toggleStyle(.switch)
+        .controlSize(.small)
+        .labelsHidden()
+    }
+
+    @ViewBuilder private var actionRow: some View {
+        HStack(spacing: 10) {
+            Picker("", selection: Binding(
+                get: { rule.action },
+                set: { value in
+                    var updated = rule
+                    updated.action = value
+                    Task { await state.updateWiFiRule(updated) }
+                })) {
+                ForEach(WiFiAction.allCases) { action in
+                    Text(action.title(in: state.settings.wifiMode)).tag(action)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .disabled(!rule.enabled)
+
+            Button {
+                Task { await state.removeWiFiRule(rule) }
+            } label: {
+                Image(systemName: "trash")
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(.secondary)
+            .help("Удалить правило")
+        }
     }
 }
