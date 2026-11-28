@@ -1,4 +1,5 @@
 import CoreWLAN
+import SystemConfiguration
 import Foundation
 import Network
 
@@ -74,7 +75,8 @@ final class WiFiMonitor: NSObject, CWEventDelegate {
     }
 
     /// Changes when the Mac leaves or joins a network; a roam inside one network keeps it.
-    static var linkKey: String { "\(isAssociated)|\(ipv4(of: interfaceName) ?? "-")" }
+    /// The router is part of it: two networks may well hand out the same address.
+    static var linkKey: String { "\(isAssociated)|\(ipv4(of: interfaceName) ?? "-")|\(routerFingerprint ?? "-")" }
 
     private static func ipv4(of interfaceName: String) -> String? {
         var pointer: UnsafeMutablePointer<ifaddrs>?
@@ -88,6 +90,24 @@ final class WiFiMonitor: NSObject, CWEventDelegate {
             if getnameinfo(address, socklen_t(address.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 {
                 return String(cString: host)
             }
+        }
+        return nil
+    }
+
+    /// The router behind the Wi-Fi interface, as configd names it: `IPv4.Router=…;
+    /// IPv4.RouterHardwareAddress=…`. Nil while there is none — no link, no lease yet, the router
+    /// not resolved. It tells one network from another at once and without the name, which is
+    /// all a hint needs. Read from the dynamic store: the ARP table itself is closed to an app
+    /// without the Local Network permission (`arp` run from one prints nothing).
+    static var routerFingerprint: String? {
+        guard let store = SCDynamicStoreCreate(nil, "LxPilot" as CFString, nil, nil),
+              let keys = SCDynamicStoreCopyKeyList(store, "State:/Network/Service/[^/]+/IPv4" as CFString) as? [String] else { return nil }
+        let interface = interfaceName
+        for key in keys {
+            guard let state = SCDynamicStoreCopyValue(store, key as CFString) as? [String: Any],
+                  state["InterfaceName"] as? String == interface else { continue }
+            guard let signature = state["NetworkSignature"] as? String, signature.contains("RouterHardwareAddress") else { return nil }
+            return signature
         }
         return nil
     }

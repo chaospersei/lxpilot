@@ -89,6 +89,8 @@ final class AppState: ObservableObject {
     private var wifiRetries = 0
     /// Bumped by every hint; a lookup that started before the latest one is stale.
     private var wifiGeneration = 0
+    /// The router seen by the latest hint (`WiFiMonitor.routerFingerprint`).
+    private var wifiRouter: String?
     /// What the running TUN config assumed about the Mac's own IPv6; nil without TUN.
     private var tunHostIPv6: Bool?
     private var hostIPv6ChangedAt: Date?
@@ -212,6 +214,8 @@ final class AppState: ObservableObject {
         // The window self-test must leave the core and the system proxy alone.
         if ProcessInfo.processInfo.environment["LXPILOT_SELFTEST_WINDOW"] == "1" { return }
         #endif
+        // The path monitor reports once as it starts; with the router known that is not a change.
+        wifiRouter = WiFiMonitor.routerFingerprint
         wifi.start { [weak self] in self?.wifiHint() }
         // With rules present the network decides before auto-connect does: a "disconnect" network
         // must not see the VPN come up first. Without rules the lookup runs on the side.
@@ -487,15 +491,22 @@ final class AppState: ObservableObject {
         settings.wifiDefault != nil || settings.wifiRules.contains { $0.enabled }
     }
 
-    /// A hint from `WiFiMonitor`. In routing mode the direct routes are dropped at once, before the
-    /// network is named: for those seconds traffic takes the VPN routes instead of leaving in the open.
+    /// A hint from `WiFiMonitor`. Hints come in series — the link, the lease, IPv6, DNS, our own
+    /// TUN going up — and most of them are about the network the Mac is already on. The router
+    /// tells: with the same one behind the interface nothing is touched and the name is merely
+    /// re-checked; with another one, or none yet, the network counts as unknown. In routing mode
+    /// the direct routes are then dropped at once, before the network is named: for those seconds
+    /// traffic takes the VPN routes instead of leaving in the open.
     private func wifiHint() {
-        wifiGeneration += 1
-        wifiPending = true
-        wifiRetryTask?.cancel()
-        wifiRetries = 0
-        if settings.wifiMode == .routing {
-            if isRunning, mode == ConfigBuilder.wifiDirectMode || mode.isEmpty {
+        let router = WiFiMonitor.routerFingerprint
+        let sameNetwork = router != nil && router == wifiRouter
+        wifiRouter = router
+        if !sameNetwork {
+            wifiGeneration += 1
+            wifiPending = true
+            wifiRetryTask?.cancel()
+            wifiRetries = 0
+            if settings.wifiMode == .routing, isRunning, mode == ConfigBuilder.wifiDirectMode || mode.isEmpty {
                 Task { await self.setWiFiDirect(false) }
             }
         }
@@ -533,6 +544,9 @@ final class AppState: ObservableObject {
         wifiRetryTask?.cancel()
         wifiRetries = 0
         if wifiUnknown { wifiUnknown = false }
+        // The router often resolves only after the hint that announced the network; taken here,
+        // with the name, it makes the hints that follow recognisable as the same network.
+        wifiRouter = WiFiMonitor.routerFingerprint
         let ssid = found.name
         if ssid != currentSSID { currentSSID = ssid }
         let changed = ssid != appliedSSID
