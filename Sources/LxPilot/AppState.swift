@@ -42,6 +42,8 @@ final class AppState {
     var serviceStatusText = ""
     var serviceBusy = false
     var installStatus = ""
+    /// When the running core came up: the stop button and the popover count from it. For a core
+    /// adopted from the system service it is the core's own start, not the app's.
     var startedAt: Date?
 
     // Live data
@@ -462,6 +464,7 @@ final class AppState {
     private func forgetRunningConfig() {
         activeConfig = nil
         runningSettings = nil
+        startedAt = nil
         refreshProfileSnapshot()
         tunHostIPv6 = nil
     }

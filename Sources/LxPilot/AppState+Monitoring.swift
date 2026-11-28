@@ -38,7 +38,8 @@ extension AppState {
         logTask?.cancel()
         pollTask = nil
         logTask = nil
-        startedAt = nil
+        // `startedAt` is not reset here: this also runs at the start of monitoring, right after the
+        // core has come up, and the start time has to outlive that (`forgetRunningConfig` clears it).
         probedNode = nil
         proxyProbe = nil
         autoTestedGroups = []

@@ -100,6 +100,9 @@ extension AppDelegate {
             await state.start()
             check("start", state.isRunning, "\(state.coreState)")
             check("active config is set after an accepted start", state.activeConfig != nil)
+            // The stop button counts from here. It used to be wiped by the monitoring that starts next.
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            check("start time is kept while the core runs", state.startedAt.map { Date().timeIntervalSince($0) < 30 } ?? false)
             check("one core start", coreStarts() - before == 1, "\(coreStarts() - before)")
             guard state.isRunning else { await finish(1) }
 
@@ -130,14 +133,14 @@ extension AppDelegate {
             // A setting that needs a restart: the reload turns into stop + start.
             state.settings.mixedPort = 27891
             await state.reload()
-            check("restart on a changed port", state.isRunning && Ports.inUse(27891) && !Ports.inUse(27890))
+            check("restart on a changed port", state.isRunning && Ports.inUse(27891) && !Ports.inUse(27890) && state.startedAt != nil)
 
             // Stop asked for while a reload is still on its way.
             let racing = Task { await state.reload() }
             await state.stop()
             await racing.value
             check("stop wins over a reload queued before it", state.coreState == .stopped, "\(state.coreState)")
-            check("nothing is called active after stop", state.activeConfig == nil)
+            check("nothing is called active after stop", state.activeConfig == nil && state.startedAt == nil)
             check("ports are free", !Ports.inUse(29090) && !Ports.inUse(27891) && !Ports.inUse(29191))
 
             await state.start()
