@@ -23,5 +23,11 @@ let package = Package(
             path: "Sources/LxPilot",
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
+        .testTarget(
+            name: "LxPilotCoreTests",
+            dependencies: ["LxPilotCore"],
+            path: "Tests/LxPilotCoreTests",
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
     ]
 )
