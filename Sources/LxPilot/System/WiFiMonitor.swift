@@ -9,19 +9,6 @@ import LxPilotCore
 /// Since macOS 14 `CWInterface.ssid()` answers only to apps with Location Services access, and
 /// `networksetup` / `ipconfig` redact the name. `system_profiler` still reports it without any
 /// permission, so it is the fallback: slow (about 2.5 s), but it runs only when the network changes.
-/// What a lookup found. `.unknown` is an associated interface whose name nothing would give — seen
-/// while the Mac moves between access points of one network. It must not be read as "no Wi-Fi".
-enum WiFiLookup: Equatable {
-    case network(String)
-    case none
-    case unknown
-
-    var name: String? {
-        if case .network(let name) = self { return name }
-        return nil
-    }
-}
-
 final class WiFiMonitor: NSObject, CWEventDelegate {
     private let client = CWWiFiClient.shared()
     private let path = NWPathMonitor()
