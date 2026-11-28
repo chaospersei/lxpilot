@@ -217,9 +217,21 @@ struct RuleSetSource: Codable, Identifiable, Equatable {
     var enabled = true
 }
 
+/// What the TUN interface leaves alone: these addresses keep the Mac's own routes, so their traffic
+/// never reaches the core — no rules, no scenarios, no proxy.
+struct TunExclusions: Codable, Equatable {
+    /// Rule-set tags; the core takes the IP ranges out of them (`route_exclude_address_set`).
+    var ruleSets: [String] = []
+    /// Addresses and CIDR blocks (`route_exclude_address`).
+    var addresses: [String] = []
+
+    var isEmpty: Bool { ruleSets.isEmpty && addresses.isEmpty }
+}
+
 struct RoutingConfig: Codable, Equatable {
     var scenarios: [RouteScenario] = [RouteScenario(name: "Общие правила", isCommon: true)]
     var ruleSets: [RuleSetSource] = []
+    var tunExclude = TunExclusions()
     /// After an import: the profile rules the editor can express are dropped from the config the core
     /// gets, so the editor's copies are the only ones and edits there take effect.
     var replaceProfileRules = false
@@ -231,6 +243,7 @@ struct RoutingConfig: Codable, Equatable {
         scenarios = try c.decodeIfPresent([RouteScenario].self, forKey: .scenarios) ?? RoutingConfig().scenarios
         ruleSets = try c.decodeIfPresent([RuleSetSource].self, forKey: .ruleSets) ?? []
         replaceProfileRules = try c.decodeIfPresent(Bool.self, forKey: .replaceProfileRules) ?? false
+        tunExclude = try c.decodeIfPresent(TunExclusions.self, forKey: .tunExclude) ?? TunExclusions()
         if !scenarios.contains(where: \.isCommon) {
             scenarios.insert(RouteScenario(name: "Общие правила", isCommon: true), at: 0)
         }

@@ -50,6 +50,7 @@ struct RoutesView: View {
                         ProfileTile(selected: current == .profile)
                             .onTapGesture { selection = .profile }
                         RuleSetsCard(ruleSets: routing.ruleSets)
+                        TunExclusionsCard(exclude: routing.tunExclude)
                     }
                     .padding(.bottom, 20)
                 }
@@ -399,6 +400,85 @@ struct RuleSetsCard: View {
     }
 }
 
+/// Addresses the TUN interface does not capture at all.
+struct TunExclusionsCard: View {
+    @EnvironmentObject var state: AppState
+    @Binding var exclude: TunExclusions
+    @State private var draft = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            CardTitle(icon: "arrow.triangle.turn.up.right.diamond", title: "Мимо TUN")
+            Text("Эти адреса в режиме TUN не попадают в ядро вовсе: идут через сеть Mac, как без VPN. Правила и сценарии на них не действуют — даже «всё через прокси», — и в соединениях их не видно.")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Text("Наборы правил")
+                .font(.system(size: 11, weight: .medium))
+            RuleSetField(values: $exclude.ruleSets)
+            Text("Из набора берутся только диапазоны IP. Набор на целую страну — это десятки тысяч системных маршрутов.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Text("Адреса и подсети")
+                .font(.system(size: 11, weight: .medium))
+            TextField("192.168.0.0/16, 10.1.2.3", text: $draft, axis: .vertical)
+                .lineLimit(1...5)
+                .textFieldStyle(.roundedBorder)
+                .font(.system(size: 12, design: .monospaced))
+                .focused($focused)
+                .onSubmit(commit)
+                .onChange(of: focused) { _, active in if !active { commit() } }
+                .onAppear { draft = exclude.addresses.joined(separator: ", ") }
+                .onChange(of: exclude.addresses) { _, values in
+                    // A change from elsewhere replaces the text; our own commit leaves it, typos included.
+                    if !focused, accepted(draft) != values { draft = values.joined(separator: ", ") }
+                }
+            let rejected = entries(draft).filter { ConfigBuilder.normalizedCIDR($0) == nil }
+            if !rejected.isEmpty {
+                Text("Не адрес и не подсеть: " + rejected.joined(separator: ", "))
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let status {
+                Text(status)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .card(padding: 12)
+    }
+
+    private var status: String? {
+        guard !exclude.isEmpty else { return nil }
+        if !state.settings.manageInbounds { return "Не действует: приложение не управляет входящими (см. «Инструменты»)." }
+        if !state.settings.tunEnabled { return "TUN сейчас выключен — исключения начнут действовать вместе с ним." }
+        return nil
+    }
+
+    private func entries(_ text: String) -> [String] {
+        text.split(whereSeparator: { $0 == "," || $0 == "\n" || $0 == ";" || $0 == " " })
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+    }
+
+    private func accepted(_ text: String) -> [String] {
+        var values: [String] = []
+        for value in entries(text).compactMap(ConfigBuilder.normalizedCIDR) where !values.contains(value) { values.append(value) }
+        return values
+    }
+
+    /// Only what parses is stored; the rest stays in the field, marked, for the user to fix.
+    private func commit() {
+        let values = accepted(draft)
+        if values != exclude.addresses { exclude.addresses = values }
+    }
+}
 
 // MARK: - Profile rules
 
