@@ -1,0 +1,40 @@
+name: Release notes
+
+# Keeps the text of the published releases equal to their sections of CHANGELOG.md: a fix in the
+# changelog reaches the release page without a new tag. Releases whose version has no section are
+# left as they are; files attached to a release are not touched.
+on:
+  push:
+    branches: [main]
+    paths: ["CHANGELOG.md", "Tools/release-notes.py", ".github/workflows/release-notes.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: release-notes
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the changelog
+        run: python3 Tools/release-notes.py --check
+
+      - name: Update the releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[].tag_name' | while read -r tag; do
+            version="${tag#v}"
+            if python3 Tools/release-notes.py "$version" --repo "$GITHUB_REPOSITORY" --released-only > notes.md 2>/dev/null; then
+              gh release edit "$tag" --notes-file notes.md
+              echo "updated $tag"
+            else
+              echo "no section for $tag, left as it is"
+            fi
+          done

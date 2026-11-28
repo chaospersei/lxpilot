@@ -1,6 +1,7 @@
 name: Release
 
-# Push a tag like v0.2.0 (or v0.2.0-rc.1 for a pre-release) to build and publish.
+# Push a tag like v0.2.0 (or v0.2.0-rc.1 for a pre-release) to build and publish. The text of
+# the release is the version's section of CHANGELOG.md: a tag without one fails before the build.
 # A manual run builds the same files and keeps them as a workflow artifact, without a release.
 on:
   push:
@@ -38,6 +39,12 @@ jobs:
           fi
           echo "value=$version" >> "$GITHUB_OUTPUT"
 
+      - name: Release notes
+        if: github.ref_type == 'tag'
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+        run: python3 Tools/release-notes.py "$VERSION" --repo "$GITHUB_REPOSITORY" > "$RUNNER_TEMP/release-notes.md"
+
       - name: Build and package
         env:
           VERSION: ${{ steps.version.outputs.value }}
@@ -59,6 +66,6 @@ jobs:
           TAG: ${{ github.ref_name }}
           VERSION: ${{ steps.version.outputs.value }}
         run: |
-          flags=(--verify-tag --generate-notes --title "LxPilot $VERSION")
+          flags=(--verify-tag --notes-file "$RUNNER_TEMP/release-notes.md" --title "LxPilot $VERSION")
           case "$VERSION" in *-*) flags+=(--prerelease) ;; esac
           gh release create "$TAG" dist/*.dmg dist/*.zip dist/SHA256SUMS "${flags[@]}"

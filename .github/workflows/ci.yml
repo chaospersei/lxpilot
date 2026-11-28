@@ -24,6 +24,8 @@ jobs:
         run: swift --version
       - name: Rules
         run: python3 Tools/check-rules.py
+      - name: Changelog
+        run: python3 Tools/release-notes.py --check
       - name: Build
         run: swift build
       - name: Test
