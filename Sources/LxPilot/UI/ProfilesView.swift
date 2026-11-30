@@ -11,14 +11,14 @@ struct ProfilesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            PageHeader("Профили") {
+            PageHeader(tr("Профили")) {
                 headerButtons
             }
             .pageHeaderInsets(bottom: 10)
 
             if state.profiles.isEmpty {
                 EmptyHint(icon: "folder.badge.plus",
-                          text: "Добавьте подписку по ссылке, вставьте ссылки vless://, импортируйте конфиг sing-box или конфиг AmneziaWG — файлом .conf или QR-кодом.")
+                          text: tr("Добавьте подписку по ссылке, вставьте ссылки vless://, импортируйте конфиг sing-box или конфиг AmneziaWG — файлом .conf или QR-кодом."))
             } else {
                 ScrollView {
                     LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
@@ -45,13 +45,13 @@ struct ProfilesView: View {
                 for profile in state.profiles where profile.url != nil { await update(profile) }
             }
         } label: {
-            Label("Обновить все", systemImage: "arrow.triangle.2.circlepath")
+            Label(tr("Обновить все"), systemImage: "arrow.triangle.2.circlepath")
         }
         .disabled(!state.profiles.contains(where: { $0.url != nil }) || !updating.isEmpty)
         Button {
             showingAdd = true
         } label: {
-            Label("Добавить", systemImage: "plus")
+            Label(tr("Добавить"), systemImage: "plus")
         }
         .buttonStyle(.borderedProminent)
     }
@@ -80,7 +80,7 @@ struct ProfileCard: View {
                     Text(profile.name)
                         .font(.system(size: 14, weight: .semibold))
                         .lineLimit(1)
-                    Text(profile.url ?? "Локальный профиль")
+                    Text(profile.url ?? tr("Локальный профиль"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -108,16 +108,16 @@ struct ProfileCard: View {
     @ViewBuilder private var actionsMenu: some View {
         Menu {
             if profile.url != nil {
-                Button("Обновить", action: onUpdate)
+                Button(tr("Обновить"), action: onUpdate)
             }
-            Button("Открыть конфиг в редакторе") {
+            Button(tr("Открыть конфиг в редакторе")) {
                 Desktop.open(profile.fileURL)
             }
-            Button("Показать в Finder") {
+            Button(tr("Показать в Finder")) {
                 Desktop.revealInFinder(profile.fileURL)
             }
             Divider()
-            Button("Удалить", role: .destructive) {
+            Button(tr("Удалить"), role: .destructive) {
                 state.deleteProfile(profile)
             }
         } label: {
@@ -132,7 +132,7 @@ struct ProfileCard: View {
         if let total = profile.total, total > 0 {
             let used = (profile.upload ?? 0) + (profile.download ?? 0)
             ProgressView(value: min(Double(used) / Double(total), 1))
-            Text("\(formatBytes(used)) из \(formatBytes(total))")
+            Text(tr("\(formatBytes(used)) из \(formatBytes(total))"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -141,9 +141,9 @@ struct ProfileCard: View {
     @ViewBuilder private var facts: some View {
         HStack(spacing: 12) {
             Label("\(profile.nodeCount)", systemImage: "server.rack")
-            Label(profile.updatedAt.formatted(date: .abbreviated, time: .shortened), systemImage: "clock")
+            Label(profile.updatedAt.shown(date: .abbreviated, time: .shortened), systemImage: "clock")
             if let expire = profile.expire {
-                Label(expire.formatted(date: .abbreviated, time: .omitted), systemImage: "calendar")
+                Label(expire.shown(date: .abbreviated, time: .omitted), systemImage: "calendar")
             }
             Spacer(minLength: 0)
         }
@@ -165,7 +165,7 @@ struct AddProfileSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Новый профиль")
+            Text(tr("Новый профиль"))
                 .font(.system(size: 17, weight: .semibold))
 
             fields
@@ -190,13 +190,13 @@ struct AddProfileSheet: View {
     }
 
     @ViewBuilder private var fields: some View {
-        TextField("Название (необязательно)", text: $name)
+        TextField(tr("Название (необязательно)"), text: $name)
             .textFieldStyle(.roundedBorder)
 
-        TextField("URL подписки: https://…", text: $url)
+        TextField(tr("URL подписки: https://…"), text: $url)
             .textFieldStyle(.roundedBorder)
 
-        Text("…или вставьте конфиг sing-box (JSON), конфиг AmneziaWG / WireGuard (.conf), ссылку vpn:// из Amnezia либо ссылки vless:// / trojan:// / ss:// / hysteria2://, по одной в строке. QR-код читается с картинки: из файла, перетаскиванием или из буфера обмена (снимок области экрана — ⌃⇧⌘4).")
+        Text(tr("…или вставьте конфиг sing-box (JSON), конфиг AmneziaWG / WireGuard (.conf), ссылку vpn:// из Amnezia либо ссылки vless:// / trojan:// / ss:// / hysteria2://, по одной в строке. QR-код читается с картинки: из файла, перетаскиванием или из буфера обмена (снимок области экрана — ⌃⇧⌘4)."))
             .font(.caption)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
@@ -210,13 +210,13 @@ struct AddProfileSheet: View {
 
     @ViewBuilder private var buttons: some View {
         HStack {
-            Button("Из буфера обмена") { paste() }
-            Button("Из файла или QR…") { pickFile() }
+            Button(tr("Из буфера обмена")) { paste() }
+            Button(tr("Из файла или QR…")) { pickFile() }
             Spacer()
             if working { ProgressView().controlSize(.small) }
-            Button("Отмена") { dismiss() }
+            Button(tr("Отмена")) { dismiss() }
                 .keyboardShortcut(.cancelAction)
-            Button("Добавить") { add() }
+            Button(tr("Добавить")) { add() }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
                 .disabled(working || (url.trimmingCharacters(in: .whitespaces).isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
@@ -239,13 +239,13 @@ struct AddProfileSheet: View {
         case .image(let image):
             load(suggestedName: nil) { try ImportSource.text(fromImage: image) }
         case .nothing:
-            failure = "В буфере обмена нет ни текста, ни картинки."
+            failure = tr("В буфере обмена нет ни текста, ни картинки.")
         }
     }
 
     private func pickFile() {
         // Several pictures at once: the Amnezia app splits its export over a series of QR codes.
-        let files = Desktop.pickFiles(message: "Конфиг sing-box (JSON), конфиг AmneziaWG / WireGuard (.conf) или картинка с QR-кодом")
+        let files = Desktop.pickFiles(message: tr("Конфиг sing-box (JSON), конфиг AmneziaWG / WireGuard (.conf) или картинка с QR-кодом"))
         if !files.isEmpty { load(files: files) }
     }
 

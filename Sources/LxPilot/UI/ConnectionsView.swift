@@ -66,9 +66,9 @@ enum ConnectionFilter: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .all: return "Все"
-        case .proxied: return "Через прокси"
-        case .direct: return "Напрямую"
+        case .all: return tr("Все")
+        case .proxied: return tr("Через прокси")
+        case .direct: return tr("Напрямую")
         }
     }
 }
@@ -150,13 +150,13 @@ struct ConnectionsView: View {
         let all = allRows
         let rows = visible(all)
         VStack(alignment: .leading, spacing: 0) {
-            PageHeader("Соединения") {
+            PageHeader(tr("Соединения")) {
                 headerControls
             }
             .pageHeaderInsets(bottom: 4)
 
             if !state.isRunning {
-                EmptyHint(icon: "arrow.left.arrow.right", text: "Активные соединения появятся после подключения.")
+                EmptyHint(icon: "arrow.left.arrow.right", text: tr("Активные соединения появятся после подключения."))
             } else {
                 content(all: all, rows: rows)
             }
@@ -176,7 +176,7 @@ struct ConnectionsView: View {
             .overlay {
                 if rows.isEmpty {
                     EmptyHint(icon: "arrow.left.arrow.right",
-                              text: all.isEmpty ? "Сейчас соединений нет." : "Под фильтр ничего не подходит.")
+                              text: all.isEmpty ? tr("Сейчас соединений нет.") : tr("Под фильтр ничего не подходит."))
                 }
             }
             .background(.thinMaterial)
@@ -204,13 +204,13 @@ struct ConnectionsView: View {
         .labelsHidden()
         .fixedSize()
         .disabled(!state.isRunning)
-        TextField("Поиск", text: $query)
+        TextField(tr("Поиск"), text: $query)
             .textFieldStyle(.roundedBorder)
             .frame(minWidth: 110, idealWidth: 180, maxWidth: 180)
         Button {
             Task { await state.closeAllConnections() }
         } label: {
-            Label("Закрыть все", systemImage: "xmark.circle")
+            Label(tr("Закрыть все"), systemImage: "xmark.circle")
         }
         .fixedSize()
         .disabled(!state.isRunning || live.connections.isEmpty)
@@ -219,8 +219,8 @@ struct ConnectionsView: View {
     private func summary(all: [ConnectionRow], shown: Int) -> String {
         let proxied = all.filter(\.proxied).count
         var text = "\(all.count) \(plural(all.count, "соединение", "соединения", "соединений"))"
-        if !all.isEmpty { text += " · через прокси \(proxied) · напрямую \(all.count - proxied)" }
-        if shown != all.count { text += " · показано \(shown)" }
+        if !all.isEmpty { text += tr(" · через прокси \(proxied) · напрямую \(all.count - proxied)") }
+        if shown != all.count { text += tr(" · показано \(shown)") }
         return text
     }
 
@@ -229,19 +229,19 @@ struct ConnectionsView: View {
         // a column below its ideal, it scrolls sideways instead. Wider windows stretch the text
         // columns evenly up to their caps, and the address takes the rest.
         Table(rows, selection: slots(rows), sortOrder: Bindable(state).connectionSort) {
-            TableColumn("Приложение", value: \ConnectionRow.appName) { (row: ConnectionRow) in
+            TableColumn(tr("Приложение"), value: \ConnectionRow.appName) { (row: ConnectionRow) in
                 ProcessCell(row: row)
             }
             .width(min: 90, ideal: 106, max: 160)
-            TableColumn("Адрес", value: \ConnectionRow.hostText) { (row: ConnectionRow) in
+            TableColumn(tr("Адрес"), value: \ConnectionRow.hostText) { (row: ConnectionRow) in
                 AddressCell(connection: row.connection)
             }
             .width(min: 140, ideal: 165)
-            TableColumn("Маршрут", value: \ConnectionRow.exit) { (row: ConnectionRow) in
+            TableColumn(tr("Маршрут"), value: \ConnectionRow.exit) { (row: ConnectionRow) in
                 RouteCell(row: row, accent: state.accent)
             }
             .width(min: 80, ideal: 96, max: 130)
-            TableColumn("Правило", value: \ConnectionRow.ruleText) { (row: ConnectionRow) in
+            TableColumn(tr("Правило"), value: \ConnectionRow.ruleText) { (row: ConnectionRow) in
                 Text(row.ruleText.isEmpty ? "—" : row.ruleText)
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
@@ -250,7 +250,7 @@ struct ConnectionsView: View {
             }
             .width(min: 56, ideal: 63, max: 180)
             // Numbers sort largest first on the first click: that is what one sorts them for.
-            TableColumn("Скорость", sortUsing: KeyPathComparator(\ConnectionRow.rate, order: .reverse)) { (row: ConnectionRow) in
+            TableColumn(tr("Скорость"), sortUsing: KeyPathComparator(\ConnectionRow.rate, order: .reverse)) { (row: ConnectionRow) in
                 Text(row.rate >= 1 ? formatSpeed(row.rate) : "—")
                     .font(.system(size: 11))
                     .monospacedDigit()
@@ -260,7 +260,7 @@ struct ConnectionsView: View {
             .width(76)
             .alignment(.trailing)
             // The newest first: a later start is a shorter time.
-            TableColumn("Время", sortUsing: KeyPathComparator(\ConnectionRow.startStamp, order: .reverse)) { (row: ConnectionRow) in
+            TableColumn(tr("Время"), sortUsing: KeyPathComparator(\ConnectionRow.startStamp, order: .reverse)) { (row: ConnectionRow) in
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     Text(row.started.map { compactDuration(context.date.timeIntervalSince($0)) } ?? "—")
                         .font(.system(size: 11))
@@ -271,12 +271,12 @@ struct ConnectionsView: View {
             }
             .width(56)
             .alignment(.trailing)
-            TableColumn("Объём", sortUsing: KeyPathComparator(\ConnectionRow.totalBytes, order: .reverse)) { (row: ConnectionRow) in
+            TableColumn(tr("Объём"), sortUsing: KeyPathComparator(\ConnectionRow.totalBytes, order: .reverse)) { (row: ConnectionRow) in
                 Text(formatBytes(row.totalBytes))
                     .font(.system(size: 11))
                     .monospacedDigit()
                     .frame(maxWidth: .infinity, alignment: .trailing)
-                    .help("Получено \(formatBytes(row.connection.download ?? 0)), отправлено \(formatBytes(row.connection.upload ?? 0))")
+                    .help(tr("Получено \(formatBytes(row.connection.download ?? 0)), отправлено \(formatBytes(row.connection.upload ?? 0))"))
             }
             .width(62)
             .alignment(.trailing)
@@ -287,11 +287,11 @@ struct ConnectionsView: View {
             // same place may hold another connection.
             let targets = rows.filter { picked.contains($0.slot) }
             if !targets.isEmpty {
-                Button(targets.count == 1 ? "Закрыть соединение" : "Закрыть соединения (\(targets.count))") {
+                Button(targets.count == 1 ? tr("Закрыть соединение") : tr("Закрыть соединения (\(targets.count))")) {
                     Task { for target in targets { await state.closeConnection(target.connectionID) } }
                 }
                 if targets.count == 1, let target = targets.first {
-                    Button("Скопировать адрес") { Desktop.copy(target.hostText) }
+                    Button(tr("Скопировать адрес")) { Desktop.copy(target.hostText) }
                 }
             }
         }
@@ -301,7 +301,7 @@ struct ConnectionsView: View {
 /// "42 с", "3:05", "1:02:33": the table has room for the digits that matter and no more.
 func compactDuration(_ interval: TimeInterval) -> String {
     let total = Int(max(interval, 0))
-    if total < 60 { return "\(total) с" }
+    if total < 60 { return tr("\(total) с") }
     if total < 3600 { return String(format: "%d:%02d", total / 60, total % 60) }
     return String(format: "%d:%02d:%02d", total / 3600, (total % 3600) / 60, total % 60)
 }
@@ -405,15 +405,15 @@ private struct ConnectionDetail: View {
             return host.contains(":") ? "[\(host)]:\(port)" : "\(host):\(port)"
         }
         return [
-            ("Источник", endpoint(meta.sourceIP, meta.sourcePort)),
-            ("Назначение", endpoint(meta.destinationIP, meta.destinationPort)),
-            ("Вход", meta.type ?? "—"),
-            ("Цепочка", row.connection.chainText.isEmpty ? "—" : row.connection.chainText),
-            ("Правило", row.ruleText.isEmpty ? "—" : row.ruleText),
-            ("Начато", row.started?.formatted(date: .omitted, time: .standard) ?? "—"),
-            ("Получено", formatBytes(row.connection.download ?? 0)),
-            ("Отправлено", formatBytes(row.connection.upload ?? 0)),
-            ("Процесс", meta.processPath?.isEmpty == false ? meta.processPath ?? "—" : "—"),
+            (tr("Источник"), endpoint(meta.sourceIP, meta.sourcePort)),
+            (tr("Назначение"), endpoint(meta.destinationIP, meta.destinationPort)),
+            (tr("Вход"), meta.type ?? "—"),
+            (tr("Цепочка"), row.connection.chainText.isEmpty ? "—" : row.connection.chainText),
+            (tr("Правило"), row.ruleText.isEmpty ? "—" : row.ruleText),
+            (tr("Начато"), row.started?.shown(date: .omitted, time: .standard) ?? "—"),
+            (tr("Получено"), formatBytes(row.connection.download ?? 0)),
+            (tr("Отправлено"), formatBytes(row.connection.upload ?? 0)),
+            (tr("Процесс"), meta.processPath?.isEmpty == false ? meta.processPath ?? "—" : "—"),
         ]
     }
 
@@ -450,19 +450,19 @@ private struct ConnectionDetail: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .textSelection(.enabled)
-                Text([row.app?.name, row.connection.networkText, row.proxied ? "через прокси" : "напрямую"]
+                Text([row.app?.name, row.connection.networkText, row.proxied ? tr("через прокси") : tr("напрямую")]
                     .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
-            Button("Закрыть соединение", action: close)
+            Button(tr("Закрыть соединение"), action: close)
                 .controlSize(.small)
             Button(action: dismiss) {
                 Image(systemName: "chevron.down")
             }
             .buttonStyle(.borderless)
-            .help("Скрыть подробности")
+            .help(tr("Скрыть подробности"))
         }
     }
 }

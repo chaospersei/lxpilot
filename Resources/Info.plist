@@ -8,6 +8,14 @@
     <string>LxPilot</string>
     <key>CFBundleIdentifier</key>
     <string>dev.lxpilot.app</string>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>ru</string>
+        <string>fr</string>
+    </array>
     <key>CFBundleExecutable</key>
     <string>LxPilot</string>
     <key>CFBundleIconFile</key>

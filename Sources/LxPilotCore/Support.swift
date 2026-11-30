@@ -111,14 +111,6 @@ package func formatDuration(_ interval: TimeInterval) -> String {
     return String(format: "%02d:%02d:%02d", total / 3600, (total % 3600) / 60, total % 60)
 }
 
-/// Russian plural form: plural(3, "правило", "правила", "правил").
-package func plural(_ n: Int, _ one: String, _ few: String, _ many: String) -> String {
-    let m10 = n % 10, m100 = n % 100
-    if m10 == 1 && m100 != 11 { return one }
-    if (2...4).contains(m10) && !(12...14).contains(m100) { return few }
-    return many
-}
-
 /// A list typed into one text field: "a, b; c" → ["a", "b", "c"]. Spaces separate only where the
 /// entries cannot contain them (addresses), which the caller says.
 package func listEntries(_ text: String, spacesSeparate: Bool = false) -> [String] {

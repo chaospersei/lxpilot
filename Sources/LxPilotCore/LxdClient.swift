@@ -37,7 +37,7 @@ package struct LxdClient {
     }
 
     private func makeRequest(_ method: String, _ path: String, body: Data?, timeout: TimeInterval) throws -> URLRequest {
-        guard let url = URL(string: path, relativeTo: baseURL) else { throw AppError("Некорректный адрес lxd: \(path)") }
+        guard let url = URL(string: path, relativeTo: baseURL) else { throw AppError(tr("Некорректный адрес lxd: \(path)")) }
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.timeoutInterval = timeout
@@ -97,8 +97,8 @@ package struct LxdClient {
             let raw = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let text = ((try? JSONSerialization.jsonObject(with: data)) as? JSON)?["error"] as? String ?? raw
             switch code {
-            case 422: throw AppError("Конфиг отклонён ядром:\n\(stripANSI(text))")
-            case 500: throw AppError("Ядро не запустилось с новым конфигом, выполнен откат на предыдущий:\n\(stripANSI(text))")
+            case 422: throw AppError(tr("Конфиг отклонён ядром:\n\(stripANSI(text))"))
+            case 500: throw AppError(tr("Ядро не запустилось с новым конфигом, выполнен откат на предыдущий:\n\(stripANSI(text))"))
             default: throw AppError("lxd /admin/apply: HTTP \(code)\n\(stripANSI(text))")
             }
         }

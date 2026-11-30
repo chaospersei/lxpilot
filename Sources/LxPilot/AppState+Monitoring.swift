@@ -139,13 +139,13 @@ extension AppState {
         pollFailures += 1
         // The lxd daemon knows at once whether its core is gone, and why.
         if let lxd, let status = try? await lxd.status(), status.state != "started" {
-            let reason = status.lastError.isEmpty ? "состояние демона: \(status.state)" : stripANSI(status.lastError)
-            coreDied("Ядро остановилось внутри демона lxd (\(reason)).")
+            let reason = status.lastError.isEmpty ? tr("состояние демона: \(status.state)") : stripANSI(status.lastError)
+            coreDied(tr("Ядро остановилось внутри демона lxd (\(reason))."))
             return true
         }
         // A root core cannot report its own exit to us, so repeated silence means it is gone.
         if pollFailures >= 6 {
-            coreDied("Ядро перестало отвечать.")
+            coreDied(tr("Ядро перестало отвечать."))
             return true
         }
         return false

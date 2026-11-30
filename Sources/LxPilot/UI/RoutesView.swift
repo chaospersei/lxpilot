@@ -18,12 +18,12 @@ struct RoutesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            PageHeader("Маршруты") {
+            PageHeader(tr("Маршруты")) {
                 addScenarioButton
             }
             .pageHeaderInsets(bottom: 6)
 
-            Text("Сценарий — переключаемая группа правил: он появляется в «Режиме маршрутизации» на панели, его правила действуют, пока он выбран. Общие правила действуют всегда. Правила идут сверху вниз, первое совпавшее решает; что не совпало, идёт по правилам профиля (они ниже правил редактора) или по запасному маршруту сценария.")
+            Text(tr("Сценарий — переключаемая группа правил: он появляется в «Режиме маршрутизации» на панели, его правила действуют, пока он выбран. Общие правила действуют всегда. Правила идут сверху вниз, первое совпавшее решает; что не совпало, идёт по правилам профиля (они ниже правил редактора) или по запасному маршруту сценария."))
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -42,12 +42,12 @@ struct RoutesView: View {
     @ViewBuilder private var addScenarioButton: some View {
         Button {
             var updated = state.settings.routing
-            let scenario = RouteScenario(name: uniqueName("Сценарий"))
+            let scenario = RouteScenario(name: uniqueName(tr("Сценарий")))
             updated.scenarios.append(scenario)
             state.setRouting(updated)
             selection = .scenario(scenario.id)
         } label: {
-            Label("Сценарий", systemImage: "plus")
+            Label(tr("Сценарий"), systemImage: "plus")
         }
         .buttonStyle(.borderedProminent)
     }
@@ -81,7 +81,7 @@ struct RoutesView: View {
                 selection = nil
             }
         } else {
-            EmptyHint(icon: "arrow.triangle.swap", text: "Выберите группу слева или добавьте сценарий.")
+            EmptyHint(icon: "arrow.triangle.swap", text: tr("Выберите группу слева или добавьте сценарий."))
         }
     }
 
@@ -115,7 +115,7 @@ struct ScenarioTile: View {
                 .foregroundStyle(scenario.enabled ? state.accent : Color.secondary)
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 2) {
-                Text(scenario.name.isEmpty ? "Без названия" : scenario.name)
+                Text(scenario.displayName.isEmpty ? tr("Без названия") : scenario.displayName)
                     .font(.system(size: 13, weight: .semibold))
                     .lineLimit(1)
                 Text(subtitle)
@@ -126,7 +126,7 @@ struct ScenarioTile: View {
             Spacer(minLength: 0)
             if isActiveMode {
                 Circle().fill(Color.green).frame(width: 8, height: 8)
-                    .help("Выбран в ядре сейчас")
+                    .help(tr("Выбран в ядре сейчас"))
             }
         }
         .contentShape(Rectangle())
@@ -137,8 +137,8 @@ struct ScenarioTile: View {
     private var subtitle: String {
         let count = scenario.rules.filter(\.enabled).count
         let rules = "\(count) " + plural(count, "правило", "правила", "правил")
-        if scenario.isCommon { return "Всегда · " + rules }
-        return (scenario.enabled ? "Режим · " : "Выключен · ") + rules
+        if scenario.isCommon { return tr("Всегда · \(rules)") }
+        return scenario.enabled ? tr("Режим · \(rules)") : tr("Выключен · \(rules)")
     }
 
     private var isActiveMode: Bool {
@@ -167,17 +167,17 @@ struct ScenarioEditor: View {
     @ViewBuilder private var toolbar: some View {
         HStack(spacing: 12) {
             if scenario.isCommon {
-                Text(scenario.name)
+                Text(scenario.displayName)
                     .font(.system(size: 15, weight: .semibold))
             } else {
                 NameField(text: $scenario.name)
-                Toggle("Включён", isOn: $scenario.enabled)
+                Toggle(tr("Включён"), isOn: $scenario.enabled)
                     .toggleStyle(.switch)
                     .controlSize(.small)
             }
             Spacer()
             if !scenario.isCommon, state.isRunning, state.modeList.contains(where: { $0.lowercased() == scenario.name.lowercased() }) {
-                Button("Выбрать режим") { Task { await state.setMode(scenario.name) } }
+                Button(tr("Выбрать режим")) { Task { await state.setMode(scenario.name) } }
                     .disabled(state.mode.lowercased() == scenario.name.lowercased())
             }
             Button {
@@ -185,13 +185,13 @@ struct ScenarioEditor: View {
                 updated.rules.append(RouteRule())
                 scenario = updated
             } label: {
-                Label("Правило", systemImage: "plus")
+                Label(tr("Правило"), systemImage: "plus")
             }
             if !scenario.isCommon {
                 Button(role: .destructive, action: onDelete) {
                     Image(systemName: "trash")
                 }
-                .help("Удалить сценарий")
+                .help(tr("Удалить сценарий"))
             }
         }
     }
@@ -199,7 +199,7 @@ struct ScenarioEditor: View {
     @ViewBuilder private var fallbackRow: some View {
         if !scenario.isCommon {
             HStack(spacing: 8) {
-                Text("Всё остальное в этом сценарии:")
+                Text(tr("Всё остальное в этом сценарии:"))
                     .foregroundStyle(.secondary)
                 TargetPicker(target: $scenario.fallback, allowBlock: true)
                     .frame(width: 180)
@@ -210,7 +210,7 @@ struct ScenarioEditor: View {
 
     @ViewBuilder private var rulesList: some View {
         if scenario.rules.isEmpty {
-            EmptyHint(icon: "list.bullet.rectangle", text: "Правил пока нет. Добавьте правило: что совпадает и куда направить.")
+            EmptyHint(icon: "list.bullet.rectangle", text: tr("Правил пока нет. Добавьте правило: что совпадает и куда направить."))
                 .frame(minHeight: 160)
         } else {
             List {
@@ -225,7 +225,7 @@ struct ScenarioEditor: View {
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
-            Text("Перетаскивайте правила, чтобы менять порядок. Значения перечисляйте через запятую; изменения применяются к ядру через секунду после правки.")
+            Text(tr("Перетаскивайте правила, чтобы менять порядок. Значения перечисляйте через запятую; изменения применяются к ядру через секунду после правки."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -237,7 +237,7 @@ struct NameField: View {
     @Binding var text: String
 
     var body: some View {
-        CommitField(placeholder: "Название сценария", value: $text, show: { $0 }, parse: { typed in
+        CommitField(placeholder: tr("Название сценария"), value: $text, show: { $0 }, parse: { typed in
             let clean = typed.trimmingCharacters(in: .whitespaces)
             return clean.isEmpty ? nil : clean      // a scenario without a name keeps the one it had
         })
@@ -290,7 +290,7 @@ struct RuleSetField: View {
         let known = knownTags
         Menu {
             if known.isEmpty {
-                Text("Нет наборов: добавьте их в карточке «Наборы правил»")
+                Text(tr("Нет наборов: добавьте их в карточке «Наборы правил»"))
             }
             ForEach(known, id: \.self) { tag in
                 Button {
@@ -300,7 +300,7 @@ struct RuleSetField: View {
                 }
             }
         } label: {
-            Text(values.isEmpty ? "Выберите наборы…" : values.joined(separator: ", "))
+            Text(values.isEmpty ? tr("Выберите наборы…") : values.joined(separator: ", "))
                 .font(.system(size: 12, design: .monospaced))
                 .foregroundStyle(values.isEmpty ? Color.secondary : Color.primary)
                 .lineLimit(1)
@@ -334,7 +334,7 @@ struct TargetPicker: View {
                 ForEach(tags, id: \.self) { tag in Text(tag).tag(RouteTarget.outbound(tag)) }
             }
             if case .outbound(let tag) = target, !tags.contains(tag) {
-                Text("\(tag) (нет в профиле)").tag(target)
+                Text(tr("\(tag) (нет в профиле)")).tag(target)
             }
         }
         .labelsHidden()
@@ -350,17 +350,17 @@ struct RuleSetsCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            CardTitle(icon: "shippingbox", title: "Наборы правил")
+            CardTitle(icon: "shippingbox", title: tr("Наборы правил"))
             let profileTags = state.profileSnapshot.ruleSetTags
             if !profileTags.isEmpty {
-                Text("Из профиля: " + profileTags.joined(separator: ", "))
+                Text(tr("Из профиля: \(profileTags.joined(separator: ", "))"))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             sources
             addForm
-            Text("Скачиваются ядром напрямую и обновляются раз в сутки.")
+            Text(tr("Скачиваются ядром напрямую и обновляются раз в сутки."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -384,15 +384,15 @@ struct RuleSetsCard: View {
     }
 
     @ViewBuilder private var addForm: some View {
-        TextField("тег, например geosite-ru", text: $tag)
+        TextField(tr("тег, например geosite-ru"), text: $tag)
             .textFieldStyle(.roundedBorder)
             .font(.system(size: 12, design: .monospaced))
-        TextField("URL .srs или .json", text: $url)
+        TextField(tr("URL .srs или .json"), text: $url)
             .textFieldStyle(.roundedBorder)
             .font(.system(size: 12, design: .monospaced))
         HStack {
             Spacer()
-            Button("Добавить набор") {
+            Button(tr("Добавить набор")) {
                 let cleanTag = tag.trimmingCharacters(in: .whitespaces)
                 let cleanURL = url.trimmingCharacters(in: .whitespaces)
                 guard !cleanTag.isEmpty, URL(string: cleanURL)?.scheme != nil else { return }
@@ -414,21 +414,21 @@ struct TunExclusionsCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            CardTitle(icon: "arrow.triangle.turn.up.right.diamond", title: "Мимо TUN")
-            Text("Эти адреса в режиме TUN не попадают в ядро вовсе: идут через сеть Mac, как без VPN. Правила и сценарии на них не действуют — даже «всё через прокси», — и в соединениях их не видно.")
+            CardTitle(icon: "arrow.triangle.turn.up.right.diamond", title: tr("Мимо TUN"))
+            Text(tr("Эти адреса в режиме TUN не попадают в ядро вовсе: идут через сеть Mac, как без VPN. Правила и сценарии на них не действуют — даже «всё через прокси», — и в соединениях их не видно."))
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Text("Наборы правил")
+            Text(tr("Наборы правил"))
                 .font(.system(size: 11, weight: .medium))
             RuleSetField(values: $exclude.ruleSets)
-            Text("Из набора берутся только диапазоны IP. Набор на целую страну — это десятки тысяч системных маршрутов.")
+            Text(tr("Из набора берутся только диапазоны IP. Набор на целую страну — это десятки тысяч системных маршрутов."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Text("Адреса и подсети")
+            Text(tr("Адреса и подсети"))
                 .font(.system(size: 11, weight: .medium))
             // Only what parses is stored; the rest stays in the field, marked, for the user to fix.
             CommitField(placeholder: "192.168.0.0/16, 10.1.2.3", value: $exclude.addresses,
@@ -438,7 +438,7 @@ struct TunExclusionsCard: View {
                 .textFieldStyle(.roundedBorder)
                 .font(.system(size: 12, design: .monospaced))
             if !rejected.isEmpty {
-                Text("Не адрес и не подсеть: " + rejected.joined(separator: ", "))
+                Text(tr("Не адрес и не подсеть: \(rejected.joined(separator: ", "))"))
                     .font(.caption)
                     .foregroundStyle(.red)
                     .fixedSize(horizontal: false, vertical: true)
@@ -455,8 +455,8 @@ struct TunExclusionsCard: View {
 
     private var status: String? {
         guard !exclude.isEmpty else { return nil }
-        if !state.settings.manageInbounds { return "Не действует: приложение не управляет входящими (см. «Инструменты»)." }
-        if !state.settings.tunEnabled { return "TUN сейчас выключен — исключения начнут действовать вместе с ним." }
+        if !state.settings.manageInbounds { return tr("Не действует: приложение не управляет входящими (см. «Инструменты»).") }
+        if !state.settings.tunEnabled { return tr("TUN сейчас выключен — исключения начнут действовать вместе с ним.") }
         return nil
     }
 }
@@ -475,12 +475,12 @@ struct ProfileTile: View {
                 .foregroundStyle(Color.secondary)
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Правила профиля")
+                Text(tr("Правила профиля"))
                     .font(.system(size: 13, weight: .semibold))
                 Text(state.currentProfile == nil
-                     ? "Профиль не выбран"
-                     : "Из профиля · \(routeCount) " + plural(routeCount, "правило", "правила", "правил")
-                       + (state.settings.routing.replaceProfileRules ? " · заменяются" : ""))
+                     ? tr("Профиль не выбран")
+                     : tr("Из профиля · \(routeCount) \(plural(routeCount, "правило", "правила", "правил"))")
+                       + (state.settings.routing.replaceProfileRules ? tr(" · заменяются") : ""))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -512,13 +512,13 @@ struct ProfileRulesView: View {
         VStack(alignment: .leading, spacing: 12) {
             header
 
-            Text("Ядро получает правила профиля как есть. Блок редактора и правил приложений вставляется перед первым маршрутизирующим правилом профиля (отмечено ниже), поэтому редактор решает раньше профиля, а профиль подхватывает то, что не совпало. Импорт копирует в редактор правила с одним условием; правила с несколькими условиями, логические и действия lx остаются в профиле.")
+            Text(tr("Ядро получает правила профиля как есть. Блок редактора и правил приложений вставляется перед первым маршрутизирующим правилом профиля (отмечено ниже), поэтому редактор решает раньше профиля, а профиль подхватывает то, что не совпало. Импорт копирует в редактор правила с одним условием; правила с несколькими условиями, логические и действия lx остаются в профиле."))
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             if rules.isEmpty {
-                EmptyHint(icon: "doc.text", text: state.currentProfile == nil ? "Профиль не выбран." : "В профиле нет правил маршрутизации.")
+                EmptyHint(icon: "doc.text", text: state.currentProfile == nil ? tr("Профиль не выбран.") : tr("В профиле нет правил маршрутизации."))
                     .frame(minHeight: 160)
             } else {
                 rulesScroll
@@ -533,20 +533,20 @@ struct ProfileRulesView: View {
 
     @ViewBuilder private var header: some View {
         HStack(spacing: 12) {
-            Text("Правила профиля")
+            Text(tr("Правила профиля"))
                 .font(.system(size: 15, weight: .semibold))
             if let name = state.currentProfile?.name {
                 Text(name).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
-            Toggle("Заменять правилами редактора", isOn: replace)
+            Toggle(tr("Заменять правилами редактора"), isOn: replace)
                 .toggleStyle(.switch)
                 .controlSize(.small)
-                .help("Правила профиля, которые редактор умеет выражать, не передаются ядру — действуют только их копии в редакторе. Остальные правила профиля остаются.")
+                .help(tr("Правила профиля, которые редактор умеет выражать, не передаются ядру — действуют только их копии в редакторе. Остальные правила профиля остаются."))
             Button {
                 state.importProfileRules()
             } label: {
-                Label("Импортировать в редактор", systemImage: "square.and.arrow.down")
+                Label(tr("Импортировать в редактор"), systemImage: "square.and.arrow.down")
             }
             .disabled(!rules.contains { $0.converted != nil })
         }
@@ -563,7 +563,7 @@ struct ProfileRulesView: View {
                 if let final {
                     HStack(spacing: 8) {
                         Text("").frame(width: 24)
-                        Text("всё остальное (final)")
+                        Text(tr("всё остальное (final)"))
                             .font(.system(size: 12, design: .monospaced))
                             .foregroundStyle(.secondary)
                         Spacer(minLength: 0)
@@ -584,7 +584,7 @@ struct InsertionMarker: View {
     var body: some View {
         HStack(spacing: 8) {
             Rectangle().fill(state.accent.opacity(0.5)).frame(height: 1)
-            Text("здесь вставляются правила приложений и редактора")
+            Text(tr("здесь вставляются правила приложений и редактора"))
                 .font(.system(size: 10))
                 .foregroundStyle(state.accent)
                 .fixedSize()
@@ -623,14 +623,14 @@ struct ProfileRuleRow: View {
                 .strikethrough(replaced)
                 .lineLimit(1)
             if replaced {
-                Text("заменено")
+                Text(tr("заменено"))
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
             } else if rule.role == .route, rule.converted == nil {
                 Image(systemName: "lock")
                     .font(.system(size: 10))
                     .foregroundStyle(.tertiary)
-                    .help("В редакторе не выражается: остаётся в профиле как есть")
+                    .help(tr("В редакторе не выражается: остаётся в профиле как есть"))
             }
         }
         .opacity(rule.role == .service || replaced ? 0.6 : 1)

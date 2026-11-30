@@ -27,7 +27,7 @@ enum SystemProxy {
             for step in steps {
                 let result = Shell.runSync(tool, step)
                 if !result.ok && failure == nil {
-                    failure = "Не удалось задать системный прокси для «\(service)»: \(result.combined)"
+                    failure = tr("Не удалось задать системный прокси для «\(service)»: \(result.combined)")
                 }
             }
         }
@@ -41,7 +41,7 @@ enum SystemProxy {
             for flag in ["-setwebproxystate", "-setsecurewebproxystate", "-setsocksfirewallproxystate"] {
                 let result = Shell.runSync(tool, [flag, service, "off"])
                 if !result.ok && failure == nil {
-                    failure = "Не удалось снять системный прокси для «\(service)»: \(result.combined)"
+                    failure = tr("Не удалось снять системный прокси для «\(service)»: \(result.combined)")
                 }
             }
         }

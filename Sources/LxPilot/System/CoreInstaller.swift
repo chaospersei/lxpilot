@@ -25,24 +25,24 @@ enum CoreInstaller {
     }
 
     static func installLatest(status: @MainActor @Sendable (String) -> Void) async throws -> String {
-        await status("Запрос последнего релиза…")
-        guard let apiURL = URL(string: releasesAPI) else { throw AppError("Некорректный адрес релизов.") }
+        await status(tr("Запрос последнего релиза…"))
+        guard let apiURL = URL(string: releasesAPI) else { throw AppError(tr("Некорректный адрес релизов.")) }
         var request = URLRequest(url: apiURL)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("LxPilot", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await URLSession.shared.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-            throw AppError("GitHub не отдал список релизов (HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0)).")
+            throw AppError(tr("GitHub не отдал список релизов (HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0))."))
         }
         let release = try JSONDecoder().decode(Release.self, from: data)
 
         let marker = "darwin-\(architecture)"
         guard let asset = release.assets.first(where: { $0.name.contains(marker) && $0.name.hasSuffix(".tar.gz") }),
               let assetURL = URL(string: asset.browser_download_url) else {
-            throw AppError("В релизе \(release.tag_name) нет сборки \(marker).")
+            throw AppError(tr("В релизе \(release.tag_name) нет сборки \(marker)."))
         }
 
-        await status("Загрузка \(asset.name)…")
+        await status(tr("Загрузка \(asset.name)…"))
         let (downloaded, _) = try await URLSession.shared.download(from: assetURL)
         let fm = FileManager.default
         let work = fm.temporaryDirectory.appendingPathComponent("lxpilot-\(UUID().uuidString)", isDirectory: true)
@@ -51,7 +51,7 @@ enum CoreInstaller {
         let archive = work.appendingPathComponent(asset.name)
         try fm.moveItem(at: downloaded, to: archive)
 
-        await status("Проверка контрольной суммы…")
+        await status(tr("Проверка контрольной суммы…"))
         if let sums = release.assets.first(where: { $0.name == "SHA256SUMS" }), let sumsURL = URL(string: sums.browser_download_url) {
             let (sumsData, _) = try await URLSession.shared.data(from: sumsURL)
             let sumsText = String(data: sumsData, encoding: .utf8) ?? ""
@@ -63,23 +63,23 @@ enum CoreInstaller {
             let digest = SHA256.hash(data: try Data(contentsOf: archive))
             let actual = digest.map { String(format: "%02x", $0) }.joined()
             guard let expected else {
-                throw AppError("В SHA256SUMS нет записи для \(asset.name).")
+                throw AppError(tr("В SHA256SUMS нет записи для \(asset.name)."))
             }
             guard expected == actual else {
-                throw AppError("Контрольная сумма \(asset.name) не совпала с SHA256SUMS — файл не установлен.")
+                throw AppError(tr("Контрольная сумма \(asset.name) не совпала с SHA256SUMS — файл не установлен."))
             }
         } else {
-            throw AppError("В релизе \(release.tag_name) нет файла SHA256SUMS — установка отменена.")
+            throw AppError(tr("В релизе \(release.tag_name) нет файла SHA256SUMS — установка отменена."))
         }
 
-        await status("Распаковка…")
+        await status(tr("Распаковка…"))
         let unpack = work.appendingPathComponent("unpacked", isDirectory: true)
         try fm.createDirectory(at: unpack, withIntermediateDirectories: true)
         let tar = await Shell.run("/usr/bin/tar", ["-xzf", archive.path, "-C", unpack.path])
-        guard tar.ok else { throw AppError("Не удалось распаковать архив: \(tar.combined)") }
+        guard tar.ok else { throw AppError(tr("Не удалось распаковать архив: \(tar.combined)")) }
 
         let binary = CoreInstaller.findBinary(in: unpack)
-        guard let binary else { throw AppError("В архиве не найден файл sing-box.") }
+        guard let binary else { throw AppError(tr("В архиве не найден файл sing-box.")) }
         try install(from: binary)
         return release.tag_name
     }

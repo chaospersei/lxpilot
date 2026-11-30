@@ -41,7 +41,7 @@ package enum ProfileImporter {
             nodes = ShareLinks.parseAll(text)
         }
         guard !nodes.isEmpty else {
-            throw AppError("Не удалось распознать профиль: ожидается конфиг sing-box (JSON), конфиг AmneziaWG / WireGuard (.conf), ссылка vpn:// из Amnezia или список ссылок vless:// / trojan:// / ss:// / hysteria2://.")
+            throw AppError(tr("Не удалось распознать профиль: ожидается конфиг sing-box (JSON), конфиг AmneziaWG / WireGuard (.conf), ссылка vpn:// из Amnezia или список ссылок vless:// / trojan:// / ss:// / hysteria2://."))
         }
         let config = ConfigBuilder.template(nodes: nodes, testURL: testURL)
         return Converted(config: try ConfigBuilder.serialize(config), nodeCount: nodes.count)
@@ -49,7 +49,7 @@ package enum ProfileImporter {
 
     package static func fetch(_ urlString: String) async throws -> (text: String, info: SubscriptionInfo) {
         guard let url = URL(string: urlString.trimmingCharacters(in: .whitespacesAndNewlines)), url.scheme != nil else {
-            throw AppError("Некорректный URL подписки.")
+            throw AppError(tr("Некорректный URL подписки."))
         }
         var request = URLRequest(url: url)
         request.timeoutInterval = 30
@@ -57,10 +57,10 @@ package enum ProfileImporter {
         request.setValue("sing-box LxPilot", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-            throw AppError("Сервер подписки ответил ошибкой (HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0)).")
+            throw AppError(tr("Сервер подписки ответил ошибкой (HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0))."))
         }
         guard let text = String(data: data, encoding: .utf8) else {
-            throw AppError("Ответ подписки не является текстом в UTF-8.")
+            throw AppError(tr("Ответ подписки не является текстом в UTF-8."))
         }
 
         var info = SubscriptionInfo()

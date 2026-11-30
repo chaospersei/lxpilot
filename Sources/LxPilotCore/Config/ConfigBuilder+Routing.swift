@@ -88,7 +88,9 @@ extension ConfigBuilder {
 
 extension ConfigBuilder {
     /// Clash mode that sends everything out directly; the Wi-Fi rules switch to it on a "direct" network.
-    package static let wifiDirectMode = "Напрямую (Wi-Fi)"
+    /// The name is part of the config and of what the core remembers, so it is the same in every
+    /// language; `modeTitle` translates it for display.
+    package static let wifiDirectMode = "Напрямую (Wi-Fi)"   // l10n: fixed
     package static let wifiLocalDNSTag = "lxpilot-dns-local"
 
     /// A clash mode is the one switch the core flips at once, without a reload. Its rule goes in

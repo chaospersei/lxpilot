@@ -49,19 +49,19 @@ enum ImportSource {
 
     /// One text file as it is, or pictures with QR codes (several — an Amnezia series).
     static func text(fromFiles urls: [URL]) throws -> String {
-        guard let first = urls.first else { throw AppError("Файл не выбран.") }
+        guard let first = urls.first else { throw AppError(tr("Файл не выбран.")) }
         if urls.count == 1, !isPicture(first) {
-            guard let data = try? Data(contentsOf: first) else { throw AppError("Не удалось прочитать файл.") }
+            guard let data = try? Data(contentsOf: first) else { throw AppError(tr("Не удалось прочитать файл.")) }
             if let text = String(data: data, encoding: .utf8) { return text }
             guard let image = NSImage(data: data) else {
-                throw AppError("Файл не является ни текстом, ни картинкой с QR-кодом.")
+                throw AppError(tr("Файл не является ни текстом, ни картинкой с QR-кодом."))
             }
             return try text(fromQR: QRReader.payloads(in: image))
         }
         var payloads: [String] = []
         for url in urls {
             guard let image = NSImage(contentsOf: url) else {
-                throw AppError("Несколько файлов можно выбрать, только если это картинки с частями одного QR-кода.")
+                throw AppError(tr("Несколько файлов можно выбрать, только если это картинки с частями одного QR-кода."))
             }
             payloads += QRReader.payloads(in: image)
         }
@@ -73,7 +73,7 @@ enum ImportSource {
     }
 
     static func text(fromQR payloads: [String]) throws -> String {
-        guard !payloads.isEmpty else { throw AppError("На картинке не найден QR-код.") }
+        guard !payloads.isEmpty else { throw AppError(tr("На картинке не найден QR-код.")) }
         if let link = try AmneziaLink.link(fromQRParts: payloads) { return link }
         if let conf = payloads.first(where: WireGuardConf.looksLikeConf) { return conf }
         return payloads.joined(separator: "\n")

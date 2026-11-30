@@ -250,7 +250,58 @@ extension AppDelegate {
                     window.close()
                 }
             }
+            // Outside the pages: the widest labels of a translation show up here first. The rail
+            // itself is glass and does not draw into a snapshot, its buttons do.
+            let extras: [(String, NSSize, AnyView)] = [
+                ("rail", NSSize(width: 96, height: 560), AnyView(VStack(spacing: 4) { ForEach(Page.allCases) { RailButton(page: $0) } })),
+                ("popover", NSSize(width: 400, height: 640), AnyView(StatusPopoverView().frame(maxHeight: .infinity, alignment: .top))),
+            ]
+            for (name, size, view) in extras {
+                let content = view
+                    .environment(state)
+                    .environment(state.live)
+                    .environment(state.logStore)
+                    .tint(state.accent)
+                    .frame(width: size.width, height: size.height)
+                    .background(Color(nsColor: .windowBackgroundColor))
+                let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -6000, y: -6000), size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                let host = NSHostingView(rootView: content)
+                window.contentView = host
+                window.orderBack(nil)
+                try? await Task.sleep(nanoseconds: 900_000_000)
+                if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+                    host.cacheDisplay(in: host.bounds, to: rep)
+                    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(name).png"))
+                }
+                window.close()
+            }
             state.coreState = .stopped
+
+            // Switching the language while running: the strings, the store and the key macOS reads.
+            if ProcessInfo.processInfo.environment["LXPILOT_LANG"] == nil {
+                let before = state.settings.language
+                var failed: [String] = []
+                for language in AppLanguage.allCases {
+                    state.setLanguage(language)
+                    let expected = ["ru": "Отмена", "en": "Cancel", "fr": "Annuler"][language.rawValue]   // l10n: fixed
+                    if tr("Отмена") != expected || state.language != language || Page.tools.title != tr("Инструменты") {
+                        failed.append("strings did not follow \(language.rawValue)")
+                    }
+                    if UserDefaults.standard.stringArray(forKey: "AppleLanguages") != [language.rawValue] {
+                        failed.append("the system key did not follow \(language.rawValue)")
+                    }
+                }
+                state.setLanguage(nil)
+                if state.language != AppLanguage.preferred(from: Locale.preferredLanguages) { failed.append("the system language was not taken back") }
+                if UserDefaults.standard.persistentDomain(forName: Bundle.main.bundleIdentifier ?? ProcessInfo.processInfo.processName)?["AppleLanguages"] != nil {
+                    failed.append("the system key was left behind")
+                }
+                state.setLanguage(before)
+                if before == nil { UserDefaults.standard.removeObject(forKey: "AppleLanguages") }
+                NSLog("selftest-pages: language switch %@", failed.isEmpty ? "ok" : failed.joined(separator: "; "))
+                if !failed.isEmpty { exit(1) }
+            }
             NSLog("selftest-pages: done")
             exit(0)
         }

@@ -11,14 +11,14 @@ struct NetworksView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            PageHeader("Сети") {
+            PageHeader(tr("Сети")) {
                 AddNetworkMenu(manualEntry: $manualEntry)
             }
             .pageHeaderInsets(bottom: 6)
 
             Text(state.settings.wifiMode == .routing
-                 ? "Ядро работает в любой сети, а сеть Wi-Fi решает, куда идут маршруты: через VPN по обычным правилам или все напрямую. Пока новая сеть не опознана, действуют обычные правила. Правила работают, пока LxPilot запущен."
-                 : "При подключении Mac к сети Wi-Fi из списка VPN включается или отключается сам. Правило срабатывает в момент входа в сеть: ручное переключение после этого действует, пока сеть не сменится. Правила работают, пока LxPilot запущен.")
+                 ? tr("Ядро работает в любой сети, а сеть Wi-Fi решает, куда идут маршруты: через VPN по обычным правилам или все напрямую. Пока новая сеть не опознана, действуют обычные правила. Правила работают, пока LxPilot запущен.")
+                 : tr("При подключении Mac к сети Wi-Fi из списка VPN включается или отключается сам. Правило срабатывает в момент входа в сеть: ручное переключение после этого действует, пока сеть не сменится. Правила работают, пока LxPilot запущен."))
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -46,7 +46,7 @@ struct NetworksView: View {
     @ViewBuilder private var rulesGrid: some View {
         if state.settings.wifiRules.isEmpty {
             EmptyHint(icon: "wifi",
-                      text: "Добавьте сеть: текущую, одну из сохранённых на этом Mac или по имени. Затем выберите, что делать при входе в неё. Для всех прочих сетей действует выбор в плитке «Остальные сети».")
+                      text: tr("Добавьте сеть: текущую, одну из сохранённых на этом Mac или по имени. Затем выберите, что делать при входе в неё. Для всех прочих сетей действует выбор в плитке «Остальные сети»."))
                 .frame(maxWidth: .infinity)
                 .padding(.top, 30)
         } else {
@@ -60,12 +60,12 @@ struct NetworksView: View {
 
     private var manualRow: some View {
         HStack(spacing: 10) {
-            TextField("Имя сети (SSID), с учётом регистра", text: $manualName)
+            TextField(tr("Имя сети (SSID), с учётом регистра"), text: $manualName)
                 .textFieldStyle(.roundedBorder)
                 .onSubmit(addManual)
-            Button("Добавить", action: addManual)
+            Button(tr("Добавить"), action: addManual)
                 .disabled(manualName.trimmingCharacters(in: .whitespaces).isEmpty)
-            Button("Отмена") {
+            Button(tr("Отмена")) {
                 manualEntry = false
                 manualName = ""
             }
@@ -93,17 +93,17 @@ struct AddNetworkMenu: View {
                 Button {
                     Task { await state.addWiFiRule(ssid: current) }
                 } label: {
-                    Label("Текущая: \(current)", systemImage: "wifi")
+                    Label(tr("Текущая: \(current)"), systemImage: "wifi")
                 }
             }
             Button {
                 manualEntry = true
             } label: {
-                Label("Ввести имя…", systemImage: "character.cursor.ibeam")
+                Label(tr("Ввести имя…"), systemImage: "character.cursor.ibeam")
             }
             if !saved.isEmpty {
                 Divider()
-                Text("Сохранённые на этом Mac")
+                Text(tr("Сохранённые на этом Mac"))
                 ForEach(saved, id: \.self) { name in
                     Button(name) {
                         Task { await state.addWiFiRule(ssid: name) }
@@ -111,7 +111,7 @@ struct AddNetworkMenu: View {
                 }
             }
         } label: {
-            Label("Добавить", systemImage: "plus")
+            Label(tr("Добавить"), systemImage: "plus")
         }
         .menuStyle(.borderedButton)
         .fixedSize()
@@ -129,11 +129,11 @@ struct WiFiModeCard: View {
                 .foregroundStyle(state.accent)
                 .frame(width: 30)
             VStack(alignment: .leading, spacing: 4) {
-                Text("Что делают правила")
+                Text(tr("Что делают правила"))
                     .font(.system(size: 14, weight: .semibold))
                 Text(state.settings.wifiMode == .routing
-                     ? "Ядро не останавливается. В сети с действием «Напрямую» всё, включая правила приложений, идёт мимо VPN; прокси-порт продолжает работать."
-                     : "В сети с действием «Отключать VPN» ядро останавливается, с действием «Включать VPN» — запускается.")
+                     ? tr("Ядро не останавливается. В сети с действием «Напрямую» всё, включая правила приложений, идёт мимо VPN; прокси-порт продолжает работать.")
+                     : tr("В сети с действием «Отключать VPN» ядро останавливается, с действием «Включать VPN» — запускается."))
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -166,7 +166,7 @@ struct CurrentNetworkCard: View {
                 .foregroundStyle(state.currentSSID == nil || state.wifiUnknown ? Color.secondary : state.accent)
                 .frame(width: 30)
             VStack(alignment: .leading, spacing: 4) {
-                Text(state.wifiUnknown ? "Сеть определяется…" : (state.currentSSID ?? "Wi-Fi не подключён"))
+                Text(state.wifiUnknown ? tr("Сеть определяется…") : (state.currentSSID ?? tr("Wi-Fi не подключён")))
                     .font(.system(size: 14, weight: .semibold))
                     .lineLimit(1)
                 Text(ruleText)
@@ -191,7 +191,7 @@ struct CurrentNetworkCard: View {
             }
             .buttonStyle(.borderless)
             .disabled(refreshing)
-            .help("Определить сеть заново")
+            .help(tr("Определить сеть заново"))
         }
         .card(padding: 14)
     }
@@ -199,19 +199,19 @@ struct CurrentNetworkCard: View {
     private var ruleText: String {
         let routing = state.settings.wifiMode == .routing
         if state.wifiUnknown {
-            return routing ? "Wi-Fi подключён, но имя сети получить не удалось. Попытки продолжаются; до тех пор маршруты обычные."
-                           : "Wi-Fi подключён, но имя сети получить не удалось. Попытки продолжаются; до тех пор правила не применяются."
+            return routing ? tr("Wi-Fi подключён, но имя сети получить не удалось. Попытки продолжаются; до тех пор маршруты обычные.")
+                           : tr("Wi-Fi подключён, но имя сети получить не удалось. Попытки продолжаются; до тех пор правила не применяются.")
         }
-        guard state.currentSSID != nil else { return "Правила не применяются." }
+        guard state.currentSSID != nil else { return tr("Правила не применяются.") }
         guard let rule = state.wifiRule(for: state.currentSSID) else {
-            return routing ? "Для этой сети правила нет: маршруты обычные, VPN не запускаем." : "Для этой сети правила нет: VPN не трогаем."
+            return routing ? tr("Для этой сети правила нет: маршруты обычные, VPN не запускаем.") : tr("Для этой сети правила нет: VPN не трогаем.")
         }
-        let source = state.hasOwnWiFiRule(state.currentSSID) ? "Правило сети" : "Как для остальных сетей"
+        let source = state.hasOwnWiFiRule(state.currentSSID) ? tr("Правило сети") : tr("Как для остальных сетей")
         switch (rule.action, routing) {
-        case (.connect, false): return "\(source): включать VPN при входе в сеть."
-        case (.disconnect, false): return "\(source): отключать VPN при входе в сеть."
-        case (.connect, true): return "\(source): маршруты через VPN."
-        case (.disconnect, true): return "\(source): все маршруты напрямую."
+        case (.connect, false): return tr("\(source): включать VPN при входе в сеть.")
+        case (.disconnect, false): return tr("\(source): отключать VPN при входе в сеть.")
+        case (.connect, true): return tr("\(source): маршруты через VPN.")
+        case (.disconnect, true): return tr("\(source): все маршруты напрямую.")
         }
     }
 }
@@ -227,9 +227,9 @@ struct DefaultNetworkCard: View {
                 .foregroundStyle(state.settings.wifiDefault == nil ? Color.secondary : state.accent)
                 .frame(width: 30)
             VStack(alignment: .leading, spacing: 4) {
-                Text("Остальные сети")
+                Text(tr("Остальные сети"))
                     .font(.system(size: 14, weight: .semibold))
-                Text("Что делать при входе в сеть Wi-Fi, для которой ниже нет своего правила.")
+                Text(tr("Что делать при входе в сеть Wi-Fi, для которой ниже нет своего правила."))
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -238,7 +238,7 @@ struct DefaultNetworkCard: View {
             Picker("", selection: Binding(
                 get: { state.settings.wifiDefault },
                 set: { value in Task { await state.setWiFiDefault(value) } })) {
-                Text("Не трогать").tag(WiFiAction?.none)
+                Text(tr("Не трогать")).tag(WiFiAction?.none)
                 ForEach(WiFiAction.allCases) { action in
                     Text(action.title(in: state.settings.wifiMode)).tag(WiFiAction?.some(action))
                 }
@@ -268,7 +268,7 @@ struct WiFiRuleCard: View {
                         .font(.system(size: 14, weight: .semibold))
                         .lineLimit(1)
                         .help(rule.ssid)
-                    Text(current ? "Вы сейчас в этой сети" : " ")
+                    Text(current ? tr("Вы сейчас в этой сети") : " ")
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                 }
@@ -319,7 +319,7 @@ struct WiFiRuleCard: View {
             }
             .buttonStyle(.borderless)
             .foregroundStyle(.secondary)
-            .help("Удалить правило")
+            .help(tr("Удалить правило"))
         }
     }
 }

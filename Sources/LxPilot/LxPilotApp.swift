@@ -10,6 +10,7 @@ struct LxPilotApp: App {
     var body: some Scene {
         Window("LxPilot", id: "main") {
             RootView()
+                .id(state.language)   // strings are read when a view is built: a new language rebuilds the window
                 .background(MainWindowAccessor())
                 .environment(state)
                 .environment(state.live)

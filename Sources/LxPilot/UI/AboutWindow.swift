@@ -22,7 +22,7 @@ enum AppInfo {
     }
 
     static var versionLine: String {
-        version.map { "Версия \($0)" } ?? "Сборка для разработки"
+        version.map { tr("Версия \($0)") } ?? tr("Сборка для разработки")
     }
 }
 
@@ -34,15 +34,15 @@ struct AboutView: View {
             heading
 
             VStack(spacing: 0) {
-                row("Автор") { link(AppInfo.author, url: AppInfo.authorURL) }
+                row(tr("Автор")) { link(AppInfo.author, url: AppInfo.authorURL) }
                 Divider()
                 row("GitHub") { link(shortURL(AppInfo.repositoryURL), url: AppInfo.repositoryURL) }
                 Divider()
-                row("Ядро") {
-                    link(state.coreVersion.isEmpty ? "sing-box-lx, не установлено" : state.coreVersion, url: AppInfo.coreURL)
+                row(tr("Ядро")) {
+                    link(state.coreVersion.isEmpty ? tr("sing-box-lx, не установлено") : state.coreVersion, url: AppInfo.coreURL)
                 }
                 Divider()
-                row("Лицензия") { Text(AppInfo.license) }
+                row(tr("Лицензия")) { Text(AppInfo.license) }
             }
             .card(padding: 0)
             .padding(.top, 18)
@@ -71,7 +71,7 @@ struct AboutView: View {
             .foregroundStyle(.secondary)
             .textSelection(.enabled)
             .padding(.top, 2)
-        Text("Клиент macOS для ядра sing-box-lx")
+        Text(tr("Клиент macOS для ядра sing-box-lx"))
             .font(.system(size: 12))
             .foregroundStyle(.secondary)
             .padding(.top, 10)
@@ -95,7 +95,7 @@ struct AboutView: View {
     @ViewBuilder
     private func link(_ text: String, url: String) -> some View {
         if text.isEmpty {
-            Text("не указан").foregroundStyle(.tertiary)
+            Text(tr("не указан")).foregroundStyle(.tertiary)
         } else if let destination = URL(string: url), destination.scheme != nil {
             Link(text, destination: destination)
                 .help(url)
@@ -121,7 +121,7 @@ enum AboutWindow {
             let hosting = NSHostingController(rootView: AboutView().environment(AppState.shared))
             let panel = Panel(contentViewController: hosting)
             panel.styleMask = [.titled, .closable, .fullSizeContentView]
-            panel.title = "О программе LxPilot"
+            panel.title = tr("О программе LxPilot")
             panel.titleVisibility = .hidden
             panel.titlebarAppearsTransparent = true
             panel.isMovableByWindowBackground = true
@@ -133,6 +133,12 @@ enum AboutWindow {
         }
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// The window keeps its views; in a new language it is simply made again on the next opening.
+    static func languageChanged() {
+        window?.close()
+        window = nil
     }
 
     /// Never "main": the app decides whether its window is on screen by looking for a main-capable

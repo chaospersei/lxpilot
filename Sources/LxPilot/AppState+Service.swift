@@ -19,14 +19,14 @@ extension AppState {
 
     /// Installs the LaunchDaemon from our core binary (one password prompt) and pairs with it.
     func installService() async {
-        guard !isRunning else { showError("Отключитесь перед установкой службы."); return }
-        guard coreInstalled else { showError("Сначала скачайте ядро в разделе «Инструменты»."); return }
+        guard !isRunning else { showError(tr("Отключитесь перед установкой службы.")); return }
+        guard coreInstalled else { showError(tr("Сначала скачайте ядро в разделе «Инструменты».")); return }
         serviceBusy = true
         defer { serviceBusy = false }
         do {
             let invite = try await SystemService.install()
             try await completePairing(invite)
-            showInfo("Системная служба установлена и сопряжена. TUN теперь включается без запроса пароля.")
+            showInfo(tr("Системная служба установлена и сопряжена. TUN теперь включается без запроса пароля."))
         } catch {
             report(error)
         }
@@ -35,13 +35,13 @@ extension AppState {
 
     /// A new invite from an already installed service (ours or singbox-launcher's) and a fresh certificate.
     func pairService() async {
-        guard !isRunning else { showError("Отключитесь перед сопряжением."); return }
+        guard !isRunning else { showError(tr("Отключитесь перед сопряжением.")); return }
         serviceBusy = true
         defer { serviceBusy = false }
         do {
             let invite = try await SystemService.pair()
             try await completePairing(invite)
-            showInfo("Сопряжение с системной службой выполнено.")
+            showInfo(tr("Сопряжение с системной службой выполнено."))
         } catch {
             report(error)
         }
@@ -49,13 +49,13 @@ extension AppState {
     }
 
     func uninstallService() async {
-        guard !isRunning else { showError("Отключитесь перед удалением службы."); return }
+        guard !isRunning else { showError(tr("Отключитесь перед удалением службы.")); return }
         serviceBusy = true
         defer { serviceBusy = false }
         do {
             try await SystemService.uninstall()
             settings.useSystemService = false
-            showInfo("Системная служба удалена. Сопряжение сохранено на случай повторной установки.")
+            showInfo(tr("Системная служба удалена. Сопряжение сохранено на случай повторной установки."))
         } catch {
             report(error)
         }
@@ -64,7 +64,7 @@ extension AppState {
 
     func setUseSystemService(_ enabled: Bool) async {
         guard settings.useSystemService != enabled else { return }
-        if enabled, !settings.servicePaired { showError("Сначала выполните сопряжение со службой."); return }
+        if enabled, !settings.servicePaired { showError(tr("Сначала выполните сопряжение со службой.")); return }
         settings.useSystemService = enabled
         if isRunning { await restart() }
     }
@@ -89,7 +89,7 @@ extension AppState {
         settings.serviceFingerprint = invite.fingerprint
         settings.useSystemService = true
         guard let lxd, await lxd.isAlive() else {
-            throw AppError("Сопряжение принято, но служба не отвечает по mTLS. Проверьте журнал \(SystemService.logPath).")
+            throw AppError(tr("Сопряжение принято, но служба не отвечает по mTLS. Проверьте журнал \(SystemService.logPath)."))
         }
     }
 }

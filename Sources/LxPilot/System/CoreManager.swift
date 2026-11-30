@@ -38,7 +38,7 @@ final class CoreManager {
     // MARK: - Start
 
     func start(config: Data, settings: AppSettings) async throws {
-        guard binaryExists else { throw AppError("Ядро sing-box-lx не установлено.") }
+        guard binaryExists else { throw AppError(tr("Ядро sing-box-lx не установлено.")) }
         if settings.useSystemService {
             try await startViaService(config: config, settings: settings)
             return
@@ -59,13 +59,13 @@ final class CoreManager {
             busy = ports.filter(Ports.inUse)
         }
         if let port = busy.first, port == settings.mixedPort {
-            throw AppError("Порт \(port) для входящих соединений уже занят другой программой. Освободите его или смените порт в «Инструментах».")
+            throw AppError(tr("Порт \(port) для входящих соединений уже занят другой программой. Освободите его или смените порт в «Инструментах»."))
         }
         if await clash.reachable() {
-            throw AppError("Порт Clash API \(settings.clashPort) уже занят другим экземпляром ядра. Остановите его или смените порт в «Инструментах».")
+            throw AppError(tr("Порт Clash API \(settings.clashPort) уже занят другим экземпляром ядра. Остановите его или смените порт в «Инструментах»."))
         }
         if settings.engine == .lxd, await lxd.reachable() {
-            throw AppError("Порт демона lxd \(settings.lxdPort) уже занят другим демоном. Остановите его или смените порт в «Инструментах».")
+            throw AppError(tr("Порт демона lxd \(settings.lxdPort) уже занят другим демоном. Остановите его или смените порт в «Инструментах»."))
         }
 
         let arguments: [String]
@@ -98,16 +98,16 @@ final class CoreManager {
         while Date() < deadline {
             if await clash.isAlive() { return }
             if !root, let process, !process.isRunning {
-                failure = "Процесс ядра завершился сразу после запуска."
+                failure = tr("Процесс ядра завершился сразу после запуска.")
                 break
             }
             if settings.engine == .lxd, let status = try? await lxd.status(), status.state == "fatal" {
-                failure = status.lastError.isEmpty ? "Демон lxd сообщил о сбое запуска ядра." : status.lastError
+                failure = status.lastError.isEmpty ? tr("Демон lxd сообщил о сбое запуска ядра.") : status.lastError
                 break
             }
             try? await Task.sleep(nanoseconds: 400_000_000)
         }
-        if failure.isEmpty { failure = "Ядро не ответило за отведённое время." }
+        if failure.isEmpty { failure = tr("Ядро не ответило за отведённое время.") }
         let details = await failureDetails()
         await stop()
         throw AppError(details.isEmpty ? failure : "\(failure)\n\n\(details)")
@@ -116,12 +116,12 @@ final class CoreManager {
     /// The system service already runs as root: hand it the config and wait for the Clash API.
     private func startViaService(config: Data, settings: AppSettings) async throws {
         guard settings.servicePaired, let client = try ClientIdentity.load(password: settings.servicePassword) else {
-            throw AppError("Нет сопряжения с системной службой. Выполните его в «Инструментах».")
+            throw AppError(tr("Нет сопряжения с системной службой. Выполните его в «Инструментах»."))
         }
         let lxd = LxdClient(address: settings.serviceAddress, fingerprint: settings.serviceFingerprint, identity: client.identity)
         let clash = ClashAPI(port: settings.clashPort, secret: settings.clashSecret)
         guard await lxd.isAlive() else {
-            throw AppError("Системная служба sing-box-lx не отвечает по \(settings.serviceAddress). Проверьте её состояние в «Инструментах».")
+            throw AppError(tr("Системная служба sing-box-lx не отвечает по \(settings.serviceAddress). Проверьте её состояние в «Инструментах»."))
         }
         try await validateAndStore(config)
 
@@ -141,12 +141,12 @@ final class CoreManager {
             while Date() < deadline {
                 if await clash.isAlive() { return }
                 if let status = try? await lxd.status(), status.state == "fatal" {
-                    failure = status.lastError.isEmpty ? "Служба сообщила о сбое запуска ядра." : stripANSI(status.lastError)
+                    failure = status.lastError.isEmpty ? tr("Служба сообщила о сбое запуска ядра.") : stripANSI(status.lastError)
                     break
                 }
                 try? await Task.sleep(nanoseconds: 400_000_000)
             }
-            if failure.isEmpty { failure = "Ядро в службе не ответило за отведённое время." }
+            if failure.isEmpty { failure = tr("Ядро в службе не ответило за отведённое время.") }
             let details = await lxd.logTail(40)
             throw AppError(details.isEmpty ? failure : "\(failure)\n\n\(details.suffix(1500))")
         } catch {
@@ -183,7 +183,7 @@ final class CoreManager {
     /// Hot config swap. `lxd` engine only — the caller restarts the process for `classic`.
     func apply(config: Data) async throws {
         guard let lxd = activeLxd, let clash = activeClash else {
-            throw AppError("Горячая замена конфига доступна только с демоном lxd.")
+            throw AppError(tr("Горячая замена конфига доступна только с демоном lxd."))
         }
         try await validateAndStore(config)
         try await lxd.apply(config)
@@ -271,7 +271,7 @@ final class CoreManager {
         let result = await Shell.run(Paths.coreBinary.path,
                                      ["check", "-c", Paths.candidateConfig.path, "-D", Paths.runtimeDir.path])
         guard result.ok else {
-            throw AppError("Конфиг не прошёл проверку ядром (sing-box check):\n\(result.combined)")
+            throw AppError(tr("Конфиг не прошёл проверку ядром (sing-box check):\n\(result.combined)"))
         }
         try config.write(to: Paths.runConfig, options: .atomic)
     }
@@ -324,7 +324,7 @@ final class CoreManager {
         process = nil
         if !expectingExit {
             let tail = outputTail.trimmingCharacters(in: .whitespacesAndNewlines)
-            onUnexpectedExit?("Ядро завершилось с кодом \(status)." + (tail.isEmpty ? "" : "\n\n\(String(tail.suffix(1500)))"))
+            onUnexpectedExit?(tr("Ядро завершилось с кодом \(status).") + (tail.isEmpty ? "" : "\n\n\(String(tail.suffix(1500)))"))
         }
     }
 
@@ -369,12 +369,12 @@ final class CoreManager {
         try script.write(to: Paths.rootScript, atomically: true, encoding: .utf8)
         let result = await Shell.runScriptAsAdmin(
             path: Paths.rootScript.path,
-            prompt: "LxPilot запускает ядро sing-box с правами администратора — это нужно для режима TUN.")
+            prompt: tr("LxPilot запускает ядро sing-box с правами администратора — это нужно для режима TUN."))
         guard result.ok else {
             if result.stderr.contains("-128") {
-                throw AppError("Запуск отменён: для режима TUN нужны права администратора.")
+                throw AppError(tr("Запуск отменён: для режима TUN нужны права администратора."))
             }
-            throw AppError("Не удалось запустить ядро с правами администратора: \(result.combined)")
+            throw AppError(tr("Не удалось запустить ядро с правами администратора: \(result.combined)"))
         }
     }
 

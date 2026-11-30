@@ -10,7 +10,7 @@ struct StatusPopoverView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 14) {
-                Text("Последние 5 минут")
+                Text(tr("Последние 5 минут"))
                     .font(.system(size: 12, weight: .semibold))
                 Spacer()
                 Label(formatSpeed(live.upSpeed), systemImage: "arrow.up").foregroundStyle(.orange)
@@ -46,15 +46,15 @@ struct StatusPopoverView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 Circle().fill(Color.gray).frame(width: 8, height: 8)
-                Text("Ядро остановлено")
+                Text(tr("Ядро остановлено"))
                     .font(.system(size: 12, weight: .semibold))
             }
             if let planned = state.plannedNode {
-                row("Подключится к", planned.tag)
-                row("Протокол", planned.protocolText)
-                row("Сервер", planned.serverText)
+                row(tr("Подключится к"), planned.tag)
+                row(tr("Протокол"), planned.protocolText)
+                row(tr("Сервер"), planned.serverText)
             } else {
-                Text(state.currentProfile == nil ? "Профиль не выбран" : "В профиле нет узлов")
+                Text(state.currentProfile == nil ? tr("Профиль не выбран") : tr("В профиле нет узлов"))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }
@@ -65,14 +65,14 @@ struct StatusPopoverView: View {
         let count = LiveStats.longCount
         return Chart {
             ForEach(Array(live.longHistory.enumerated()), id: \.element.id) { index, sample in
-                AreaMark(x: .value("t", index), y: .value("Загрузка", sample.down))
+                AreaMark(x: .value("t", index), y: .value(tr("Загрузка"), sample.down))
                     .foregroundStyle(LinearGradient(colors: [state.accent.opacity(0.35), state.accent.opacity(0.02)],
                                                     startPoint: .top, endPoint: .bottom))
                     .interpolationMethod(.monotone)
-                LineMark(x: .value("t", index), y: .value("Загрузка", sample.down), series: .value("s", "down"))
+                LineMark(x: .value("t", index), y: .value(tr("Загрузка"), sample.down), series: .value("s", "down"))
                     .foregroundStyle(state.accent)
                     .interpolationMethod(.monotone)
-                LineMark(x: .value("t", index), y: .value("Отдача", sample.up), series: .value("s", "up"))
+                LineMark(x: .value("t", index), y: .value(tr("Отдача"), sample.up), series: .value("s", "up"))
                     .foregroundStyle(Color.orange)
                     .interpolationMethod(.monotone)
             }
@@ -84,7 +84,7 @@ struct StatusPopoverView: View {
                 AxisValueLabel {
                     if let index = value.as(Int.self) {
                         let minutesAgo = Int((Double(count - 1 - index) / 60).rounded())
-                        Text(minutesAgo == 0 ? "сейчас" : "−\(minutesAgo) мин")
+                        Text(minutesAgo == 0 ? tr("сейчас") : tr("−\(minutesAgo) мин"))
                             .font(.system(size: 9))
                     }
                 }
@@ -125,10 +125,10 @@ struct StatusPopoverView: View {
             }
             .buttonStyle(.plain)
             .disabled(state.isBusy)
-            .help(state.isRunning ? "Отключиться" : "Подключиться")
+            .help(state.isRunning ? tr("Отключиться") : tr("Подключиться"))
 
             if state.isRunning, !state.modeList.isEmpty {
-                Text("Режим")
+                Text(tr("Режим"))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                 // The getter can run after the list emptied on disconnect: never subscript it.
@@ -162,17 +162,17 @@ struct StatusPopoverView: View {
                     }
                 }
             }
-            row("Протокол", node.protocolText)
-            row("Сервер", node.serverText)
-            row("Внешний IP", ipText)
-            row("Задержка", latencyText)
-            row("Режим", modeTitle(state.mode.isEmpty ? "rule" : state.mode))
-            row("Передано", "↑ \(formatBytes(live.upTotal)) · ↓ \(formatBytes(live.downTotal))")
+            row(tr("Протокол"), node.protocolText)
+            row(tr("Сервер"), node.serverText)
+            row(tr("Внешний IP"), ipText)
+            row(tr("Задержка"), latencyText)
+            row(tr("Режим"), modeTitle(state.mode.isEmpty ? "rule" : state.mode))
+            row(tr("Передано"), "↑ \(formatBytes(live.upTotal)) · ↓ \(formatBytes(live.downTotal))")
             row("CPU · RAM", live.residentBytes > 0
                 ? String(format: "%.1f %% · %@", live.cpuPercent, formatBytes(live.residentBytes))
                 : "…")
             if live.connectionCount > 0 {
-                row("Соединений", "\(live.connectionCount)")
+                row(tr("Соединений"), "\(live.connectionCount)")
             }
         }
     }
@@ -203,7 +203,7 @@ struct StatusPopoverView: View {
     private var connectionsSection: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack {
-                Text("Через прокси · \(proxiedConnections.count) из \(live.connectionCount)")
+                Text(tr("Через прокси · \(proxiedConnections.count) из \(live.connectionCount)"))
                     .font(.system(size: 12, weight: .semibold))
                 Spacer()
                 Picker("", selection: Bindable(state).settings.popoverSort) {
@@ -214,15 +214,15 @@ struct StatusPopoverView: View {
                 .frame(width: 170)
             }
             if topConnections.isEmpty {
-                Text("Нет соединений через прокси")
+                Text(tr("Нет соединений через прокси"))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             } else {
                 HStack(spacing: 8) {
-                    Text("Адрес").frame(maxWidth: .infinity, alignment: .leading)
-                    Text("Скорость").frame(width: 74, alignment: .trailing)
-                    Text("Время").frame(width: 56, alignment: .trailing)
-                    Text("Объём").frame(width: 64, alignment: .trailing)
+                    Text(tr("Адрес")).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(tr("Скорость")).frame(width: 74, alignment: .trailing)
+                    Text(tr("Время")).frame(width: 56, alignment: .trailing)
+                    Text(tr("Объём")).frame(width: 64, alignment: .trailing)
                 }
                 .font(.system(size: 10))
                 .foregroundStyle(.secondary)
@@ -273,7 +273,7 @@ struct StatusPopoverView: View {
 
     private var latencyText: String {
         guard let probe = state.proxyProbe else { return state.probing ? "…" : "—" }
-        if let ms = probe.latencyMs { return "\(ms) мс · HTTPS" }
-        return probe.error ?? "нет ответа"
+        if let ms = probe.latencyMs { return tr("\(ms) мс · HTTPS") }
+        return probe.error ?? tr("нет ответа")
     }
 }

@@ -20,7 +20,7 @@ extension AppState {
         let converted = try ProfileImporter.convert(source, testURL: settings.testURL, name: title.isEmpty ? nil : title)
         if title.isEmpty { title = info.title ?? "" }
         if title.isEmpty, let cleanURL, let host = URL(string: cleanURL)?.host { title = host }
-        if title.isEmpty { title = "Профиль \(profiles.count + 1)" }
+        if title.isEmpty { title = tr("Профиль \(profiles.count + 1)") }
 
         var profile = Profile(name: title)
         profile.url = (cleanURL?.isEmpty == false) ? cleanURL : nil
@@ -52,7 +52,7 @@ extension AppState {
             persistProfiles()
             if settings.selectedProfileID == profile.id { await reload() }
         } catch {
-            showError("Не удалось обновить «\(profile.name)»: \(error.localizedDescription)")
+            showError(tr("Не удалось обновить «\(profile.name)»: \(error.localizedDescription)"))
         }
     }
 
@@ -64,7 +64,7 @@ extension AppState {
 
     func deleteProfile(_ profile: Profile) {
         guard !(isRunning && settings.selectedProfileID == profile.id) else {
-            showError("Этот профиль сейчас используется. Отключитесь или выберите другой профиль.")
+            showError(tr("Этот профиль сейчас используется. Отключитесь или выберите другой профиль."))
             return
         }
         try? FileManager.default.removeItem(at: profile.fileURL)
@@ -82,28 +82,28 @@ extension AppState {
 
     func installCore() async {
         guard coreState == .stopped else {
-            showError("Отключитесь перед обновлением ядра.")
+            showError(tr("Отключитесь перед обновлением ядра."))
             return
         }
         installing = true
         defer { installing = false }
         do {
             let tag = try await CoreInstaller.installLatest { [weak self] text in self?.installStatus = text }
-            installStatus = "Установлено: \(tag)"
+            installStatus = tr("Установлено: \(tag)")
             await refreshVersion()
         } catch {
             installStatus = ""
-            showError("Не удалось установить ядро: \(error.localizedDescription)")
+            showError(tr("Не удалось установить ядро: \(error.localizedDescription)"))
         }
     }
 
     func chooseCoreBinary() async {
         guard coreState == .stopped else {
-            showError("Отключитесь перед заменой ядра.")
+            showError(tr("Отключитесь перед заменой ядра."))
             return
         }
         let panel = NSOpenPanel()
-        panel.message = "Выберите исполняемый файл sing-box (сборка sing-box-lx для macOS)"
+        panel.message = tr("Выберите исполняемый файл sing-box (сборка sing-box-lx для macOS)")
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
@@ -112,9 +112,9 @@ extension AppState {
             try CoreInstaller.install(from: url)
             installStatus = ""
             await refreshVersion()
-            if coreVersion.isEmpty { showError("Файл скопирован, но не запускается как sing-box (команда version не ответила).") }
+            if coreVersion.isEmpty { showError(tr("Файл скопирован, но не запускается как sing-box (команда version не ответила).")) }
         } catch {
-            showError("Не удалось установить выбранный файл: \(error.localizedDescription)")
+            showError(tr("Не удалось установить выбранный файл: \(error.localizedDescription)"))
         }
     }
 

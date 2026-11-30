@@ -86,25 +86,25 @@ package enum WireGuardConf {
     package static func endpoint(from text: String, name: String?, fallbackEndpoint: (host: String, port: Int)? = nil) throws -> JSON {
         let all = sections(text)
         guard let interface = all.first(where: { $0.name == "interface" })?.values else {
-            throw AppError("В конфиге WireGuard нет секции [Interface].")
+            throw AppError(tr("В конфиге WireGuard нет секции [Interface]."))
         }
         let peerSections = all.filter { $0.name == "peer" }.map { $0.values }
-        guard !peerSections.isEmpty else { throw AppError("В конфиге WireGuard нет секции [Peer].") }
+        guard !peerSections.isEmpty else { throw AppError(tr("В конфиге WireGuard нет секции [Peer].")) }
         guard let privateKey = interface["privatekey"], isKey(privateKey) else {
-            throw AppError("В секции [Interface] нет корректного PrivateKey.")
+            throw AppError(tr("В секции [Interface] нет корректного PrivateKey."))
         }
         let addresses = list(interface["address"]).map { address -> String in
             address.contains("/") ? address : address + (address.contains(":") ? "/128" : "/32")
         }
-        guard !addresses.isEmpty else { throw AppError("В секции [Interface] нет адреса (Address).") }
+        guard !addresses.isEmpty else { throw AppError(tr("В секции [Interface] нет адреса (Address).")) }
 
         var peers: [JSON] = []
         for peer in peerSections {
             guard let publicKey = peer["publickey"], isKey(publicKey) else {
-                throw AppError("В секции [Peer] нет корректного PublicKey.")
+                throw AppError(tr("В секции [Peer] нет корректного PublicKey."))
             }
             guard let server = peer["endpoint"].flatMap(splitEndpoint) ?? fallbackEndpoint else {
-                throw AppError("В секции [Peer] нет адреса сервера (Endpoint = адрес:порт).")
+                throw AppError(tr("В секции [Peer] нет адреса сервера (Endpoint = адрес:порт)."))
             }
             let allowed = list(peer["allowedips"])
             var entry: JSON = [
@@ -170,12 +170,12 @@ package enum AmneziaLink {
     package static func decode(_ text: String) throws -> Export {
         let body = String(text.trimmingCharacters(in: .whitespacesAndNewlines).dropFirst("vpn://".count))
         guard let packed = base64URL(body) else {
-            throw AppError("Ссылка vpn:// повреждена: это не base64.")
+            throw AppError(tr("Ссылка vpn:// повреждена: это не base64."))
         }
         // Old exports are not compressed.
         let data = inflate(packed) ?? packed
         guard let root = (try? JSONSerialization.jsonObject(with: data)) as? JSON else {
-            throw AppError("Ссылка vpn:// повреждена: внутри не оказалось конфигурации Amnezia.")
+            throw AppError(tr("Ссылка vpn:// повреждена: внутри не оказалось конфигурации Amnezia."))
         }
         for container in root["containers"] as? [JSON] ?? [] {
             for key in ["awg", "wireguard"] {
@@ -195,7 +195,7 @@ package enum AmneziaLink {
                 return Export(conf: conf, name: description?.isEmpty == false ? description : nil, endpoint: endpoint)
             }
         }
-        throw AppError("В ссылке vpn:// нет конфигурации AmneziaWG или WireGuard: другие протоколы Amnezia не поддерживаются.")
+        throw AppError(tr("В ссылке vpn:// нет конфигурации AmneziaWG или WireGuard: другие протоколы Amnezia не поддерживаются."))
     }
 
     /// Amnezia splits its export over several QR codes: each is base64url of a QDataStream record
@@ -213,8 +213,7 @@ package enum AmneziaLink {
         }
         guard total > 0 else { return nil }
         guard chunks.count >= total, (0..<total).allSatisfy({ chunks[$0] != nil }) else {
-            throw AppError("Это QR-код приложения Amnezia из \(total) " + plural(total, "части", "частей", "частей")
-                + ", а прочитано \(chunks.count). Выберите все картинки сразу или экспортируйте конфиг в формате AmneziaWG (.conf).")
+            throw AppError(tr("Это QR-код приложения Amnezia из \(total) \(plural(total, "части", "частей", "частей")), а прочитано \(chunks.count). Выберите все картинки сразу или экспортируйте конфиг в формате AmneziaWG (.conf)."))
         }
         let data = (0..<total).reduce(into: Data()) { $0.append(chunks[$1] ?? Data()) }
         return "vpn://" + data.base64EncodedString()

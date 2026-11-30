@@ -23,7 +23,7 @@ extension AppState {
     func addAppRule(url: URL, mode: AppRouteMode = .proxy) async {
         let path = url.standardizedFileURL.path
         guard !settings.appRules.contains(where: { $0.path == path }) else {
-            showError("«\(url.deletingPathExtension().lastPathComponent)» уже есть в списке.")
+            showError(tr("«\(url.deletingPathExtension().lastPathComponent)» уже есть в списке."))
             return
         }
         let bundle = Bundle(url: url)
@@ -62,7 +62,7 @@ extension AppState {
 
     func chooseApp() async {
         let panel = NSOpenPanel()
-        panel.title = "Выберите приложение"
+        panel.title = tr("Выберите приложение")
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
         panel.allowedContentTypes = [.applicationBundle, .unixExecutable]
         panel.canChooseDirectories = false
@@ -131,10 +131,13 @@ extension AppState {
         setRouting(routing)
 
         var text = imported == 0
-            ? "Новых правил нет: всё выражаемое уже есть в редакторе."
-            : "Импортировано \(imported) " + plural(imported, "правило", "правила", "правил") + "."
+            ? tr("Новых правил нет: всё выражаемое уже есть в редакторе.")
+            : tr("Импортировано \(imported) \(plural(imported, "правило", "правила", "правил")).")
         if skipped > 0 {
-            text += " \(skipped) " + plural(skipped, "правило", "правила", "правил") + " в редакторе не выражается (несколько условий, логические правила, действия lx) — " + (skipped == 1 ? "оно остаётся" : "они остаются") + " в профиле и действуют после правил редактора."
+            let rules = plural(skipped, "правило", "правила", "правил")
+            text += " " + (skipped == 1
+                ? tr("\(skipped) \(rules) в редакторе не выражается (несколько условий, логические правила, действия lx) — оно остаётся в профиле и действует после правил редактора.")
+                : tr("\(skipped) \(rules) в редакторе не выражается (несколько условий, логические правила, действия lx) — они остаются в профиле и действуют после правил редактора."))
         }
         showInfo(text)
     }

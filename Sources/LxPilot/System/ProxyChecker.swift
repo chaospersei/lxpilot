@@ -26,7 +26,7 @@ enum ProxyChecker {
 
     static func measure(port: Int, url urlString: String, timeout: TimeInterval = 10) async -> Result {
         guard let url = URL(string: urlString), url.scheme != nil else {
-            return Result(error: "Некорректный URL проверки.")
+            return Result(error: tr("Некорректный URL проверки."))
         }
         let session = session(port: port, timeout: timeout)
         defer { session.invalidateAndCancel() }
@@ -38,15 +38,15 @@ enum ProxyChecker {
             return Result(latencyMs: Int(Date().timeIntervalSince(started) * 1000))
         } catch let error as URLError {
             switch error.code {
-            case .timedOut: return Result(error: "Таймаут \(Int(timeout)) с")
-            case .cannotFindHost, .dnsLookupFailed: return Result(error: "DNS не разрешил имя")
-            case .secureConnectionFailed, .serverCertificateUntrusted: return Result(error: "Ошибка TLS")
-            case .networkConnectionLost, .notConnectedToInternet: return Result(error: "Нет сети")
+            case .timedOut: return Result(error: tr("Таймаут \(Int(timeout)) с"))
+            case .cannotFindHost, .dnsLookupFailed: return Result(error: tr("DNS не разрешил имя"))
+            case .secureConnectionFailed, .serverCertificateUntrusted: return Result(error: tr("Ошибка TLS"))
+            case .networkConnectionLost, .notConnectedToInternet: return Result(error: tr("Нет сети"))
             default: break
             }
             // kCFErrorHTTPSProxyConnectionFailure: nothing listens on the mixed port.
             if (error as NSError).code == 310 || error.code == .cannotConnectToHost {
-                return Result(error: "Прокси 127.0.0.1:\(port) не отвечает")
+                return Result(error: tr("Прокси 127.0.0.1:\(port) не отвечает"))
             }
             return Result(error: error.localizedDescription)
         } catch {

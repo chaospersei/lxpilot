@@ -158,7 +158,7 @@ struct NoticeBanner: View {
             }
             .buttonStyle(.borderless)
             .foregroundStyle(.secondary)
-            .help("Закрыть")
+            .help(tr("Закрыть"))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
@@ -270,11 +270,11 @@ struct NavigationRail: View {
 
     private var statusText: String {
         switch state.coreState {
-        case .running: return "Ядро работает"
-        case .starting: return "Запуск…"
-        case .stopping: return "Остановка…"
-        case .failed: return "Сбой ядра"
-        case .stopped: return "Ядро остановлено"
+        case .running: return tr("Ядро работает")
+        case .starting: return tr("Запуск…")
+        case .stopping: return tr("Остановка…")
+        case .failed: return tr("Сбой ядра")
+        case .stopped: return tr("Ядро остановлено")
         }
     }
 }
@@ -338,7 +338,7 @@ struct StartButton: View {
         }
         .buttonStyle(.plain)
         .disabled(state.isBusy)
-        .help(state.isRunning ? "Отключиться" : "Подключиться")
+        .help(state.isRunning ? tr("Отключиться") : tr("Подключиться"))
         .animation(.easeInOut(duration: 0.2), value: state.isRunning)
     }
 }

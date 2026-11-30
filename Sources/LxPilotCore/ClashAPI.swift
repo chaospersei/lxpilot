@@ -123,7 +123,7 @@ package struct ClashAPI {
 
     private func makeRequest(_ path: String, method: String = "GET", body: Data? = nil, timeout: TimeInterval = 10) throws -> URLRequest {
         guard let url = URL(string: "http://127.0.0.1:\(port)\(path)") else {
-            throw AppError("Некорректный адрес Clash API: \(path)")
+            throw AppError(tr("Некорректный адрес Clash API: \(path)"))
         }
         var request = URLRequest(url: url)
         request.httpMethod = method

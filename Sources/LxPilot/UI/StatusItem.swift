@@ -29,7 +29,7 @@ final class StatusItemController: NSResponder, NSMenuDelegate {
             button.action = #selector(clicked)
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
             button.imagePosition = .imageOnly
-            button.toolTip = "LxPilot — клик: окно, правый клик: меню"
+            button.toolTip = tr("LxPilot — клик: окно, правый клик: меню")
             button.addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
                                                   owner: self, userInfo: nil))
         }
@@ -52,6 +52,7 @@ final class StatusItemController: NSResponder, NSMenuDelegate {
 
     private func render() {
         guard let button = item.button else { return }
+        _ = state.language   // the tooltip is worded here: a new language draws again
         updateBlink()
         let alarm = blinkTimer != nil && blinkOn
         switch state.settings.menuBarStyle {
@@ -77,7 +78,7 @@ final class StatusItemController: NSResponder, NSMenuDelegate {
     /// app pays nothing for it.
     private func updateBlink() {
         let fault = state.connectionFault
-        item.button?.toolTip = fault.map { "LxPilot — \($0)" } ?? "LxPilot — клик: окно, правый клик: меню"
+        item.button?.toolTip = fault.map { "LxPilot — \($0)" } ?? tr("LxPilot — клик: окно, правый клик: меню")
         if fault != nil {
             guard blinkTimer == nil else { return }
             blinkOn = true
@@ -189,14 +190,14 @@ final class StatusItemController: NSResponder, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         let state = state
-        menu.addItem(ClosureItem(state.isRunning ? "Отключиться" : "Подключиться", enabled: !state.isBusy) {
+        menu.addItem(ClosureItem(state.isRunning ? tr("Отключиться") : tr("Подключиться"), enabled: !state.isBusy) {
             Task { await state.toggle() }
         })
         menu.addItem(.separator())
-        menu.addItem(ClosureItem("Режим TUN", checked: state.settings.tunEnabled) {
+        menu.addItem(ClosureItem(tr("Режим TUN"), checked: state.settings.tunEnabled) {
             Task { await state.setTun(!state.settings.tunEnabled) }
         })
-        menu.addItem(ClosureItem("Системный прокси", checked: state.settings.systemProxyEnabled) {
+        menu.addItem(ClosureItem(tr("Системный прокси"), checked: state.settings.systemProxyEnabled) {
             Task { await state.setSystemProxy(!state.settings.systemProxyEnabled) }
         })
         if state.isRunning, !state.modeList.isEmpty {
@@ -208,7 +209,7 @@ final class StatusItemController: NSResponder, NSMenuDelegate {
             }
         }
         menu.addItem(.separator())
-        let styles = NSMenuItem(title: "Значок в строке меню", action: nil, keyEquivalent: "")
+        let styles = NSMenuItem(title: tr("Значок в строке меню"), action: nil, keyEquivalent: "")
         let submenu = NSMenu()
         for style in MenuBarStyle.allCases {
             submenu.addItem(ClosureItem(style.title, checked: state.settings.menuBarStyle == style) {
@@ -217,10 +218,10 @@ final class StatusItemController: NSResponder, NSMenuDelegate {
         }
         styles.submenu = submenu
         menu.addItem(styles)
-        menu.addItem(ClosureItem("Открыть окно") { MainWindow.show() })
-        menu.addItem(ClosureItem("О программе LxPilot") { AboutWindow.show() })
+        menu.addItem(ClosureItem(tr("Открыть окно")) { MainWindow.show() })
+        menu.addItem(ClosureItem(tr("О программе LxPilot")) { AboutWindow.show() })
         menu.addItem(.separator())
-        menu.addItem(ClosureItem("Выйти", key: "q") { NSApp.terminate(nil) })
+        menu.addItem(ClosureItem(tr("Выйти"), key: "q") { NSApp.terminate(nil) })
     }
 }
 

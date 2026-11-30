@@ -9,7 +9,7 @@ struct DashboardView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                PageHeader("Панель") {
+                PageHeader(tr("Панель")) {
                     if let profile = state.currentProfile {
                         Label(profile.name, systemImage: "folder")
                             .font(.callout)
@@ -64,7 +64,7 @@ struct SpeedCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 18) {
-                CardTitle(icon: "speedometer", title: "Скорость сети")
+                CardTitle(icon: "speedometer", title: tr("Скорость сети"))
                 Label(formatSpeed(live.upSpeed), systemImage: "arrow.up")
                     .foregroundStyle(.orange)
                 Label(formatSpeed(live.downSpeed), systemImage: "arrow.down")
@@ -81,15 +81,15 @@ struct SpeedCard: View {
         // sessions while the window is reseeded with 0…59, which would squash the plot to one edge.
         Chart {
             ForEach(Array(live.speedHistory.enumerated()), id: \.element.id) { index, sample in
-                AreaMark(x: .value("t", index), y: .value("Загрузка", sample.down))
+                AreaMark(x: .value("t", index), y: .value(tr("Загрузка"), sample.down))
                     .foregroundStyle(LinearGradient(
                         colors: [state.accent.opacity(0.35), state.accent.opacity(0.02)],
                         startPoint: .top, endPoint: .bottom))
                     .interpolationMethod(.monotone)
-                LineMark(x: .value("t", index), y: .value("Загрузка", sample.down), series: .value("s", "down"))
+                LineMark(x: .value("t", index), y: .value(tr("Загрузка"), sample.down), series: .value("s", "down"))
                     .foregroundStyle(state.accent)
                     .interpolationMethod(.monotone)
-                LineMark(x: .value("t", index), y: .value("Отдача", sample.up), series: .value("s", "up"))
+                LineMark(x: .value("t", index), y: .value(tr("Отдача"), sample.up), series: .value("s", "up"))
                     .foregroundStyle(Color.orange)
                     .interpolationMethod(.monotone)
             }
@@ -124,26 +124,26 @@ struct CurrentProxyCard: View {
                     .fill(lampColor)
                     .frame(width: 10, height: 10)
                     .shadow(color: lampColor.opacity(0.6), radius: 3)
-                Text("Текущий прокси")
+                Text(tr("Текущий прокси"))
                     .font(.system(size: 13, weight: .semibold))
                 Spacer(minLength: 0)
                 refreshButton
             }
             HStack(spacing: 6) {
-                Text(node?.tag ?? (state.isRunning ? "…" : "Ядро не запущено"))
+                Text(node?.tag ?? (state.isRunning ? "…" : tr("Ядро не запущено")))
                     .font(.system(size: 14, weight: .semibold))
                     .lineLimit(1)
                     .truncationMode(.middle)
                 if !state.isRunning, node != nil {
-                    Text("при подключении")
+                    Text(tr("при подключении"))
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                 }
             }
-            row("Протокол", node?.protocolText ?? "—")
-            if !state.isRunning, let node { row("Сервер", node.serverText) }
+            row(tr("Протокол"), node?.protocolText ?? "—")
+            if !state.isRunning, let node { row(tr("Сервер"), node.serverText) }
             row("IP", ipText)
-            row("Задержка", latencyText, color: latencyColor)
+            row(tr("Задержка"), latencyText, color: latencyColor)
         }
         .frame(minHeight: 118, alignment: .topLeading)
         .card(selected: state.isRunning && (state.proxyProbe?.ok ?? false))
@@ -164,7 +164,7 @@ struct CurrentProxyCard: View {
         }
         .buttonStyle(.borderless)
         .disabled(!state.isRunning || state.probing || state.ipLoading)
-        .help("Проверить заново: запрос по HTTPS через прокси и внешний IP")
+        .help(tr("Проверить заново: запрос по HTTPS через прокси и внешний IP"))
     }
 
     private var lampColor: Color {
@@ -176,7 +176,7 @@ struct CurrentProxyCard: View {
 
     private var ipText: String {
         guard state.isRunning else { return "—" }
-        guard let info = state.ipInfo, let ip = info.ip else { return state.ipLoading ? "…" : "не определён" }
+        guard let info = state.ipInfo, let ip = info.ip else { return state.ipLoading ? "…" : tr("не определён") }
         if let code = info.country_code, !code.isEmpty { return "\(ip) · \(code)" }
         return ip
     }
@@ -184,8 +184,8 @@ struct CurrentProxyCard: View {
     private var latencyText: String {
         guard state.isRunning else { return "—" }
         guard let probe = state.proxyProbe else { return state.probing ? "…" : "—" }
-        if let ms = probe.latencyMs { return "\(ms) мс · HTTPS" }
-        return probe.error ?? "ошибка"
+        if let ms = probe.latencyMs { return tr("\(ms) мс · HTTPS") }
+        return probe.error ?? tr("ошибка")
     }
 
     private var latencyColor: Color? {
@@ -217,7 +217,7 @@ struct ModeCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            CardTitle(icon: "arrow.triangle.branch", title: "Режим маршрутизации")
+            CardTitle(icon: "arrow.triangle.branch", title: tr("Режим маршрутизации"))
             ForEach(modes, id: \.self) { item in
                 let selected = item.lowercased() == state.mode.lowercased()
                 Button {
@@ -235,7 +235,7 @@ struct ModeCard: View {
                 .disabled(!state.isRunning || state.modeList.isEmpty)
             }
             if state.isRunning && state.modeList.isEmpty {
-                Text("В профиле нет правил clash_mode — переключение недоступно.")
+                Text(tr("В профиле нет правил clash_mode — переключение недоступно."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -250,10 +250,10 @@ struct TrafficCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            CardTitle(icon: "chart.bar", title: "Трафик за сеанс")
-            statRow("Отдано", formatBytes(live.upTotal), "arrow.up")
-            statRow("Загружено", formatBytes(live.downTotal), "arrow.down")
-            statRow("Соединений", "\(live.connectionCount)", "link")
+            CardTitle(icon: "chart.bar", title: tr("Трафик за сеанс"))
+            statRow(tr("Отдано"), formatBytes(live.upTotal), "arrow.up")
+            statRow(tr("Загружено"), formatBytes(live.downTotal), "arrow.down")
+            statRow(tr("Соединений"), "\(live.connectionCount)", "link")
         }
         .frame(minHeight: 118, alignment: .topLeading)
         .card()
@@ -285,8 +285,8 @@ struct TunCard: View {
                     .disabled(state.isBusy)
             }
             Text(state.settings.useSystemService
-                 ? "Весь трафик Mac через виртуальный интерфейс. Включается через системную службу, без пароля."
-                 : "Весь трафик Mac через виртуальный интерфейс. Нужны права администратора: при подключении macOS спросит пароль.")
+                 ? tr("Весь трафик Mac через виртуальный интерфейс. Включается через системную службу, без пароля.")
+                 : tr("Весь трафик Mac через виртуальный интерфейс. Нужны права администратора: при подключении macOS спросит пароль."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -302,7 +302,7 @@ struct SystemProxyCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                CardTitle(icon: "globe", title: "Системный прокси")
+                CardTitle(icon: "globe", title: tr("Системный прокси"))
                 Toggle("", isOn: Binding(
                     get: { state.settings.systemProxyEnabled },
                     set: { value in Task { await state.setSystemProxy(value) } }))
@@ -311,8 +311,8 @@ struct SystemProxyCard: View {
                     .disabled(state.isBusy)
             }
             Text(state.settings.tunEnabled
-                 ? "При включённом TUN не нужен: весь трафик уже идёт через ядро. Выключается вместе с включением TUN."
-                 : "HTTP/HTTPS/SOCKS-прокси macOS указывает на 127.0.0.1:\(String(state.settings.mixedPort)). Снимается при отключении и выходе.")
+                 ? tr("При включённом TUN не нужен: весь трафик уже идёт через ядро. Выключается вместе с включением TUN.")
+                 : tr("HTTP/HTTPS/SOCKS-прокси macOS указывает на 127.0.0.1:\(String(state.settings.mixedPort)). Снимается при отключении и выходе."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -329,7 +329,7 @@ struct NetworkCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                CardTitle(icon: "location", title: "Определение сети")
+                CardTitle(icon: "location", title: tr("Определение сети"))
                 Button {
                     localIP = localIPv4() ?? "—"
                     Task { await state.refreshIP() }
@@ -343,9 +343,9 @@ struct NetworkCard: View {
                 .buttonStyle(.borderless)
                 .disabled(!state.isRunning || state.ipLoading)
             }
-            row("Внешний IP", externalText)
-            row("Страна", countryText)
-            row("Локальный IP", localIP)
+            row(tr("Внешний IP"), externalText)
+            row(tr("Страна"), countryText)
+            row(tr("Локальный IP"), localIP)
         }
         .frame(minHeight: 118, alignment: .topLeading)
         .card()
@@ -353,7 +353,7 @@ struct NetworkCard: View {
 
     private var externalText: String {
         guard state.isRunning else { return "—" }
-        return state.ipInfo?.ip ?? (state.ipLoading ? "…" : "не определён")
+        return state.ipInfo?.ip ?? (state.ipLoading ? "…" : tr("не определён"))
     }
 
     private var countryText: String {
@@ -380,10 +380,10 @@ struct CoreCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            CardTitle(icon: "cpu", title: "Ядро")
-            row("Версия", state.coreVersion.isEmpty ? "не установлено" : state.coreVersion)
-            row("Движок", state.settings.useSystemService ? "служба" : (state.settings.engine == .lxd ? "lxd" : "run"))
-            row("Память", state.isRunning ? formatBytes(live.memory) : "—")
+            CardTitle(icon: "cpu", title: tr("Ядро"))
+            row(tr("Версия"), state.coreVersion.isEmpty ? tr("не установлено") : state.coreVersion)
+            row(tr("Движок"), state.settings.useSystemService ? tr("служба") : (state.settings.engine == .lxd ? "lxd" : "run"))
+            row(tr("Память"), state.isRunning ? formatBytes(live.memory) : "—")
         }
         .frame(minHeight: 118, alignment: .topLeading)
         .card()

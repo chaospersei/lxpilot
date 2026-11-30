@@ -112,9 +112,17 @@ final class AppState {
 
     static let proxyDirtyKey = "systemProxyDirty"
 
+    /// The language the interface speaks now; `settings.language` is the choice, nil there meaning
+    /// "as the system". The window is rebuilt when this changes.
+    var language: AppLanguage
+
     private init() {
         core = CoreManager()
-        settings = AppState.loadSettings()
+        let loaded = AppState.loadSettings()
+        let resolved = AppState.resolveLanguage(loaded.language)
+        L10n.language = resolved   // before anything below words a message
+        settings = loaded
+        language = resolved
         profiles = AppState.loadProfiles()
         coreInstalled = core.binaryExists
         core.onUnexpectedExit = { [weak self] message in self?.coreDied(message) }
@@ -138,7 +146,7 @@ final class AppState {
     var connectionFault: String? {
         if case .failed(let message) = coreState { return message }
         guard isRunning, let probe = proxyProbe, let error = probe.error else { return nil }
-        return "Проверка соединения не прошла: \(error)"
+        return tr("Проверка соединения не прошла: \(error)")
     }
     var currentProfile: Profile? { profiles.first { $0.id == settings.selectedProfileID } }
     var needsRestart: Bool {
@@ -345,12 +353,12 @@ final class AppState {
         default: return
         }
         guard core.binaryExists else {
-            showError("Ядро sing-box-lx не установлено. Скачайте его в разделе «Инструменты».")
+            showError(tr("Ядро sing-box-lx не установлено. Скачайте его в разделе «Инструменты»."))
             page = .tools
             return
         }
         guard let profile = currentProfile else {
-            showError("Сначала добавьте и выберите профиль.")
+            showError(tr("Сначала добавьте и выберите профиль."))
             page = .profiles
             return
         }
@@ -445,7 +453,7 @@ final class AppState {
     private func buildConfig(profile: Profile, settings: AppSettings) throws -> BuiltConfig {
         guard let text = try? String(contentsOf: profile.fileURL, encoding: .utf8),
               let object = ConfigBuilder.parseJSON(text) else {
-            throw AppError("Не удалось прочитать профиль «\(profile.name)» — файл отсутствует или содержит некорректный JSON.")
+            throw AppError(tr("Не удалось прочитать профиль «\(profile.name)» — файл отсутствует или содержит некорректный JSON."))
         }
         let hostIPv6 = hostHasGlobalIPv6()
         let config = ConfigBuilder.overlay(object, settings: settings, hostIPv6: hostIPv6)
@@ -478,12 +486,12 @@ final class AppState {
     }
 
     private func performWiFiRule(_ rule: WiFiRule) async {
-        let time = Date().formatted(date: .omitted, time: .shortened)
+        let time = Date().shown(date: .omitted, time: .shortened)
         switch rule.action {
         case .disconnect:
             guard isRunning else { return }
             await performStop()
-            wifiNote = "\(time) — сеть «\(rule.ssid)»: VPN отключён по правилу."
+            wifiNote = tr("\(time) — сеть «\(rule.ssid)»: VPN отключён по правилу.")
         case .connect:
             switch coreState {
             case .stopped, .failed: break
@@ -491,8 +499,8 @@ final class AppState {
             }
             guard coreInstalled, currentProfile != nil else { return }
             await performStart()
-            wifiNote = isRunning ? "\(time) — сеть «\(rule.ssid)»: VPN включён по правилу."
-                                 : "\(time) — сеть «\(rule.ssid)»: включить VPN по правилу не удалось."
+            wifiNote = isRunning ? tr("\(time) — сеть «\(rule.ssid)»: VPN включён по правилу.")
+                                 : tr("\(time) — сеть «\(rule.ssid)»: включить VPN по правилу не удалось.")
         }
     }
 
@@ -504,12 +512,12 @@ final class AppState {
 
     private func performWiFiRouting(mayStart: Bool) async {
         let rule = wifiRule(for: currentSSID)
-        let time = Date().formatted(date: .omitted, time: .shortened)
+        let time = Date().shown(date: .omitted, time: .shortened)
         if let rule, mayStart, !isRunning {
             guard coreInstalled, currentProfile != nil else { return }
             await performStart()   // ends with `syncWiFiRouting`
             guard isRunning else {
-                wifiNote = "\(time) — сеть «\(rule.ssid)»: запустить VPN по правилу не удалось."
+                wifiNote = tr("\(time) — сеть «\(rule.ssid)»: запустить VPN по правилу не удалось.")
                 return
             }
         } else {
@@ -519,10 +527,10 @@ final class AppState {
         let direct = mode == ConfigBuilder.wifiDirectMode
         switch rule.action {
         case .disconnect:
-            wifiNote = direct ? "\(time) — сеть «\(rule.ssid)»: все маршруты идут напрямую."
-                              : "\(time) — сеть «\(rule.ssid)»: перевести маршруты напрямую не удалось."
+            wifiNote = direct ? tr("\(time) — сеть «\(rule.ssid)»: все маршруты идут напрямую.")
+                              : tr("\(time) — сеть «\(rule.ssid)»: перевести маршруты напрямую не удалось.")
         case .connect:
-            wifiNote = "\(time) — сеть «\(rule.ssid)»: маршруты идут через VPN."
+            wifiNote = tr("\(time) — сеть «\(rule.ssid)»: маршруты идут через VPN.")
         }
     }
 }

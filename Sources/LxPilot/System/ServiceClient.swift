@@ -41,12 +41,12 @@ enum ServiceStatus: Equatable {
 
     var title: String {
         switch self {
-        case .running: return "установлена и работает"
-        case .notRunning: return "установлена, но не запущена"
-        case .reinstallNeeded: return "установлена старой версией, нужна переустановка"
-        case .copyOnly: return "есть только root-копия, службы нет"
-        case .notInstalled: return "не установлена"
-        case .unknown(let code): return "неизвестно (код \(code))"
+        case .running: return tr("установлена и работает")
+        case .notRunning: return tr("установлена, но не запущена")
+        case .reinstallNeeded: return tr("установлена старой версией, нужна переустановка")
+        case .copyOnly: return tr("есть только root-копия, службы нет")
+        case .notInstalled: return tr("не установлена")
+        case .unknown(let code): return tr("неизвестно (код \(code))")
         }
     }
 
@@ -72,7 +72,7 @@ enum SystemService {
     /// Installs (or reinstalls) the LaunchDaemon from the app's core binary and mints an invite.
     static func install() async throws -> ServiceInvite {
         let output = try await admin(["lxd", "--service=install", "--invite-name", clientName],
-                                     prompt: "LxPilot устанавливает системную службу sing-box-lx: ядро с правами root, чтобы TUN включался без запроса пароля.")
+                                     prompt: tr("LxPilot устанавливает системную службу sing-box-lx: ядро с правами root, чтобы TUN включался без запроса пароля."))
         if let invite = ServiceInvite.parse(output) { return invite }
         // Older builds print no invite from install; a separate `client add` always does.
         return try await pair()
@@ -81,23 +81,23 @@ enum SystemService {
     /// A fresh invite for this app; a named invite replaces the client of that name.
     static func pair() async throws -> ServiceInvite {
         let output = try await admin(["lxd", "client", "add", "--name", clientName, "--state-dir", stateDir],
-                                     prompt: "LxPilot запрашивает у системной службы sing-box-lx приглашение для сопряжения.")
+                                     prompt: tr("LxPilot запрашивает у системной службы sing-box-lx приглашение для сопряжения."))
         guard let invite = ServiceInvite.parse(output) else {
-            throw AppError("Служба не выдала приглашение для сопряжения:\n\(output.suffix(600))")
+            throw AppError(tr("Служба не выдала приглашение для сопряжения:\n\(output.suffix(600))"))
         }
         return invite
     }
 
     static func uninstall() async throws {
-        _ = try await admin(["lxd", "--service=uninstall"], prompt: "LxPilot удаляет системную службу sing-box-lx.")
+        _ = try await admin(["lxd", "--service=uninstall"], prompt: tr("LxPilot удаляет системную службу sing-box-lx."))
     }
 
     private static func admin(_ arguments: [String], prompt: String) async throws -> String {
         let command = ([Paths.coreBinary.path] + arguments).map(Shell.quote).joined(separator: " ")
         let result = await Shell.runAsAdmin(command: command, prompt: prompt)
         guard result.ok else {
-            if result.stderr.contains("-128") { throw AppError("Отменено: без прав администратора это сделать нельзя.") }
-            throw AppError("Команда службы завершилась с ошибкой:\n\(stripANSI(result.combined).suffix(800))")
+            if result.stderr.contains("-128") { throw AppError(tr("Отменено: без прав администратора это сделать нельзя.")) }
+            throw AppError(tr("Команда службы завершилась с ошибкой:\n\(stripANSI(result.combined).suffix(800))"))
         }
         return stripANSI(result.combined)
     }
@@ -131,7 +131,7 @@ struct ClientIdentity {
         let status = SecPKCS12Import(data as CFData, options as CFDictionary, &items)
         guard status == errSecSuccess, let first = (items as? [[String: Any]])?.first,
               let raw = first[kSecImportItemIdentity as String] else {
-            throw AppError("Клиентский сертификат службы не читается (ошибка \(status)). Выполните сопряжение заново.")
+            throw AppError(tr("Клиентский сертификат службы не читается (ошибка \(status)). Выполните сопряжение заново."))
         }
         return raw as! SecIdentity
     }
@@ -146,15 +146,15 @@ struct ClientIdentity {
             "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "3650", "-subj", "/CN=LxPilot",
             "-keyout", keyFile.path, "-out", certFile.path,
         ])
-        guard request.ok else { throw AppError("Не удалось создать клиентский сертификат (openssl):\n\(request.combined.suffix(500))") }
+        guard request.ok else { throw AppError(tr("Не удалось создать клиентский сертификат (openssl):\n\(request.combined.suffix(500))")) }
         let export = await Shell.run("/usr/bin/openssl", [
             "pkcs12", "-export", "-inkey", keyFile.path, "-in", certFile.path, "-passout", "file:\(passFile.path)", "-out", p12.path,
         ])
-        guard export.ok else { throw AppError("Не удалось упаковать клиентский сертификат (openssl pkcs12):\n\(export.combined.suffix(500))") }
+        guard export.ok else { throw AppError(tr("Не удалось упаковать клиентский сертификат (openssl pkcs12):\n\(export.combined.suffix(500))")) }
         for file in [keyFile, certFile, p12] {
             try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
         }
-        guard let loaded = try load(password: password) else { throw AppError("Сертификат создан, но файл не найден.") }
+        guard let loaded = try load(password: password) else { throw AppError(tr("Сертификат создан, но файл не найден.")) }
         return loaded
     }
 }
@@ -164,7 +164,7 @@ enum ServiceEnroll {
     /// Returns the fingerprint the daemon recorded for our certificate.
     @MainActor
     static func enroll(invite: ServiceInvite, name: String, certificatePEM: String) async throws -> String {
-        guard let url = URL(string: "https://\(invite.address)/admin/enroll") else { throw AppError("Некорректный адрес службы: \(invite.address)") }
+        guard let url = URL(string: "https://\(invite.address)/admin/enroll") else { throw AppError(tr("Некорректный адрес службы: \(invite.address)")) }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.timeoutInterval = 15
@@ -176,7 +176,7 @@ enum ServiceEnroll {
         let object = (try? JSONSerialization.jsonObject(with: data)) as? JSON
         guard code == 200, object?["enrolled"] as? Bool == true else {
             let text = (object?["error"] as? String) ?? String(data: data, encoding: .utf8) ?? ""
-            throw AppError("Служба отклонила сопряжение (HTTP \(code)): \(text.prefix(300))")
+            throw AppError(tr("Служба отклонила сопряжение (HTTP \(code)): \(text.prefix(300))"))
         }
         return object?["fingerprint"] as? String ?? ""
     }

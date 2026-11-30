@@ -11,12 +11,12 @@ struct ToolsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            PageHeader("Инструменты") {
+            PageHeader(tr("Инструменты")) {
                 if state.needsRestart {
                     Button {
                         Task { await state.restart() }
                     } label: {
-                        Label("Перезапустить ядро, чтобы применить", systemImage: "arrow.clockwise")
+                        Label(tr("Перезапустить ядро, чтобы применить"), systemImage: "arrow.clockwise")
                     }
                     .buttonStyle(.borderedProminent)
                 }
@@ -38,13 +38,13 @@ struct ToolsView: View {
     // MARK: - Sections
 
     private var coreSection: some View {
-        Section("Ядро sing-box-lx") {
-            LabeledContent("Версия") {
-                Text(state.coreVersion.isEmpty ? "не установлено" : state.coreVersion)
+        Section(tr("Ядро sing-box-lx")) {
+            LabeledContent(tr("Версия")) {
+                Text(state.coreVersion.isEmpty ? tr("не установлено") : state.coreVersion)
                     .font(.system(size: 12, design: .monospaced))
                     .textSelection(.enabled)
             }
-            LabeledContent("Файл") {
+            LabeledContent(tr("Файл")) {
                 HStack(spacing: 8) {
                     if state.installing { ProgressView().controlSize(.small) }
                     if !state.installStatus.isEmpty {
@@ -52,11 +52,11 @@ struct ToolsView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
-                    Button("Скачать последний релиз") {
+                    Button(tr("Скачать последний релиз")) {
                         Task { await state.installCore() }
                     }
                     .disabled(state.installing)
-                    Button("Выбрать файл…") {
+                    Button(tr("Выбрать файл…")) {
                         Task { await state.chooseCoreBinary() }
                     }
                     .disabled(state.installing)
@@ -65,125 +65,131 @@ struct ToolsView: View {
                     } label: {
                         Image(systemName: "folder")
                     }
-                    .help("Показать папку ядра")
+                    .help(tr("Показать папку ядра"))
                 }
             }
-            Picker("Движок", selection: Bindable(state).settings.engine) {
+            Picker(tr("Движок"), selection: Bindable(state).settings.engine) {
                 ForEach(Engine.allCases) { engine in
                     Text(engine.title).tag(engine)
                 }
             }
-            Picker("Уровень логов", selection: Bindable(state).settings.logLevel) {
+            Picker(tr("Уровень логов"), selection: Bindable(state).settings.logLevel) {
                 ForEach(["debug", "info", "warn", "error"], id: \.self) { level in
                     Text(level).tag(level)
                 }
             }
-            Text("Релизы берутся с github.com/Leadaxe/sing-box-lx и сверяются с SHA256SUMS. Для XHTTP, AmneziaWG и lxd нужна именно сборка lx.")
+            Text(tr("Релизы берутся с github.com/Leadaxe/sing-box-lx и сверяются с SHA256SUMS. Для XHTTP, AmneziaWG и lxd нужна именно сборка lx."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
     }
 
     private var serviceSection: some View {
-        Section("Системная служба (TUN без пароля)") {
-            LabeledContent("Служба \(SystemService.label)") {
+        Section(tr("Системная служба (TUN без пароля)")) {
+            LabeledContent(tr("Служба \(SystemService.label)")) {
                 Text(state.serviceStatus.title)
                     .foregroundStyle(state.serviceStatus == .running ? Color.green : Color.secondary)
             }
-            LabeledContent("Сопряжение") {
-                Text(state.settings.servicePaired ? "есть · \(state.settings.serviceAddress)" : "нет")
+            LabeledContent(tr("Сопряжение")) {
+                Text(state.settings.servicePaired ? tr("есть · \(state.settings.serviceAddress)") : tr("нет"))
                     .font(.system(size: 12, design: .monospaced))
                     .foregroundStyle(.secondary)
             }
-            Toggle("Подключаться через системную службу", isOn: Binding(
+            Toggle(tr("Подключаться через системную службу"), isOn: Binding(
                 get: { state.settings.useSystemService },
                 set: { value in Task { await state.setUseSystemService(value) } }))
                 .disabled(!state.settings.servicePaired || state.serviceBusy)
-            Toggle("Оставлять VPN при выходе из приложения", isOn: Bindable(state).settings.keepVPNOnQuit)
+            Toggle(tr("Оставлять VPN при выходе из приложения"), isOn: Bindable(state).settings.keepVPNOnQuit)
                 .disabled(!state.settings.useSystemService)
             HStack(spacing: 10) {
-                Button(state.serviceStatus.isInstalled ? "Переустановить службу…" : "Установить службу…") {
+                Button(state.serviceStatus.isInstalled ? tr("Переустановить службу…") : tr("Установить службу…")) {
                     Task { await state.installService() }
                 }
-                Button("Сопряжение заново…") { Task { await state.pairService() } }
+                Button(tr("Сопряжение заново…")) { Task { await state.pairService() } }
                     .disabled(!state.serviceStatus.isInstalled)
-                Button("Удалить службу…") { Task { await state.uninstallService() } }
+                Button(tr("Удалить службу…")) { Task { await state.uninstallService() } }
                     .disabled(!state.serviceStatus.isInstalled)
                 if state.serviceBusy { ProgressView().controlSize(.small) }
             }
             .disabled(state.serviceBusy || state.isRunning || !state.coreInstalled)
-            Text("С включённым «Оставлять VPN» ядро и системный прокси переживают выход из LxPilot, а при следующем запуске приложение подхватывает работающее ядро без перезапуска. Ядро ставится как LaunchDaemon с правами root (\(SystemService.stateDir)); пароль нужен один раз при установке, сопряжении и обновлении ядра. Приложение ходит к службе по mTLS своим сертификатом (папка service/). Служба общая с singbox-launcher: если она уже установлена, достаточно сопряжения.")
+            Text(tr("С включённым «Оставлять VPN» ядро и системный прокси переживают выход из LxPilot, а при следующем запуске приложение подхватывает работающее ядро без перезапуска. Ядро ставится как LaunchDaemon с правами root (\(SystemService.stateDir)); пароль нужен один раз при установке, сопряжении и обновлении ядра. Приложение ходит к службе по mTLS своим сертификатом (папка service/). Служба общая с singbox-launcher: если она уже установлена, достаточно сопряжения."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
     }
 
     private var networkSection: some View {
-        Section("Сеть") {
-            Toggle("Управлять входящими (mixed / TUN) автоматически", isOn: Bindable(state).settings.manageInbounds)
-            Toggle("Добавлять селектор узлов, если в профиле нет групп", isOn: Binding(
+        Section(tr("Сеть")) {
+            Toggle(tr("Управлять входящими (mixed / TUN) автоматически"), isOn: Bindable(state).settings.manageInbounds)
+            Toggle(tr("Добавлять селектор узлов, если в профиле нет групп"), isOn: Binding(
                 get: { state.settings.autoSelector },
                 set: { value in Task { await state.setAutoSelector(value) } }))
-            LabeledContent("Порт mixed-прокси") {
+            LabeledContent(tr("Порт mixed-прокси")) {
                 TextField("", value: Bindable(state).settings.mixedPort, format: portFormat)
                     .frame(width: 90)
                     .multilineTextAlignment(.trailing)
             }
-            Toggle("Разрешить подключения из локальной сети", isOn: Bindable(state).settings.allowLAN)
-            Picker("Стек TUN", selection: Bindable(state).settings.tunStack) {
+            Toggle(tr("Разрешить подключения из локальной сети"), isOn: Bindable(state).settings.allowLAN)
+            Picker(tr("Стек TUN"), selection: Bindable(state).settings.tunStack) {
                 ForEach(["mixed", "system", "gvisor"], id: \.self) { stack in
                     Text(stack).tag(stack)
                 }
             }
-            LabeledContent("Порт Clash API") {
+            LabeledContent(tr("Порт Clash API")) {
                 TextField("", value: Bindable(state).settings.clashPort, format: portFormat)
                     .frame(width: 90)
                     .multilineTextAlignment(.trailing)
             }
-            LabeledContent("Порт демона lxd") {
+            LabeledContent(tr("Порт демона lxd")) {
                 TextField("", value: Bindable(state).settings.lxdPort, format: portFormat)
                     .frame(width: 90)
                     .multilineTextAlignment(.trailing)
             }
-            LabeledContent("URL проверки задержки") {
+            LabeledContent(tr("URL проверки задержки")) {
                 TextField("", text: Bindable(state).settings.testURL)
                     .frame(width: 320)
             }
-            LabeledContent("Исключения системного прокси") {
+            LabeledContent(tr("Исключения системного прокси")) {
                 // Committed on Return or when focus leaves: every change of the settings is written to disk.
                 CommitField("", list: Bindable(state).settings.bypassDomains)
                     .frame(width: 320)
             }
-            Text("Clash API и lxd слушают только 127.0.0.1 и закрыты случайными секретами. Если автоуправление входящими выключено, inbounds берутся из профиля как есть.")
+            Text(tr("Clash API и lxd слушают только 127.0.0.1 и закрыты случайными секретами. Если автоуправление входящими выключено, inbounds берутся из профиля как есть."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
     }
 
     private var appSection: some View {
-        Section("Приложение") {
-            Toggle("Подключаться при запуске", isOn: Bindable(state).settings.autoConnect)
-            Toggle("Запускать при входе в систему", isOn: Binding(
+        Section(tr("Приложение")) {
+            Toggle(tr("Подключаться при запуске"), isOn: Bindable(state).settings.autoConnect)
+            Toggle(tr("Запускать при входе в систему"), isOn: Binding(
                 get: { launchAtLogin },
                 set: { value in setLaunchAtLogin(value) }))
-            Toggle("Поповер с графиком при наведении на значок", isOn: Bindable(state).settings.hoverPopover)
-            Toggle("Показывать в поповере топ-5 соединений", isOn: Bindable(state).settings.popoverConnections)
+            Toggle(tr("Поповер с графиком при наведении на значок"), isOn: Bindable(state).settings.hoverPopover)
+            Toggle(tr("Показывать в поповере топ-5 соединений"), isOn: Bindable(state).settings.popoverConnections)
                 .disabled(!state.settings.hoverPopover)
-            Picker("Сортировка соединений в поповере", selection: Bindable(state).settings.popoverSort) {
+            Picker(tr("Сортировка соединений в поповере"), selection: Bindable(state).settings.popoverSort) {
                 ForEach(PopoverSort.allCases) { Text($0.title).tag($0) }
             }
             .disabled(!state.settings.hoverPopover || !state.settings.popoverConnections)
-            Picker("Значок в строке меню", selection: Bindable(state).settings.menuBarStyle) {
+            Picker(tr("Значок в строке меню"), selection: Bindable(state).settings.menuBarStyle) {
                 ForEach(MenuBarStyle.allCases) { style in
                     Text(style.title).tag(style)
                 }
             }
-            Picker("Тема", selection: Bindable(state).settings.appearance) {
+            Picker(tr("Язык"), selection: Binding(get: { state.settings.language }, set: { state.setLanguage($0) })) {
+                Text(tr("Как в системе")).tag(AppLanguage?.none)
+                ForEach(AppLanguage.allCases) { language in
+                    Text(language.nativeName).tag(AppLanguage?.some(language))
+                }
+            }
+            Picker(tr("Тема"), selection: Bindable(state).settings.appearance) {
                 ForEach(AppearanceMode.allCases) { mode in
                     Text(mode.title).tag(mode)
                 }
             }
-            LabeledContent("Акцентный цвет") {
+            LabeledContent(tr("Акцентный цвет")) {
                 HStack(spacing: 8) {
                     ForEach(AccentChoice.allCases) { choice in
                         Circle()
@@ -194,13 +200,13 @@ struct ToolsView: View {
                     }
                 }
             }
-            LabeledContent("Данные приложения") {
-                Button("Открыть папку") {
+            LabeledContent(tr("Данные приложения")) {
+                Button(tr("Открыть папку")) {
                     Desktop.open(Paths.appSupport)
                 }
             }
-            LabeledContent(AppInfo.version.map { "LxPilot \($0)" } ?? "LxPilot, сборка для разработки") {
-                Button("О программе") { AboutWindow.show() }
+            LabeledContent(AppInfo.version.map { "LxPilot \($0)" } ?? tr("LxPilot, сборка для разработки")) {
+                Button(tr("О программе")) { AboutWindow.show() }
             }
         }
     }
@@ -217,7 +223,7 @@ struct ToolsView: View {
             launchAtLogin = enabled
         } catch {
             launchAtLogin = SMAppService.mainApp.status == .enabled
-            state.showError("Не удалось изменить автозапуск (работает только из собранного .app): \(error.localizedDescription)")
+            state.showError(tr("Не удалось изменить автозапуск (работает только из собранного .app): \(error.localizedDescription)"))
         }
     }
 }

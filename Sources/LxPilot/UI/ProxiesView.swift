@@ -7,13 +7,13 @@ struct ProxiesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            PageHeader("Прокси") {
+            PageHeader(tr("Прокси")) {
                 Button {
                     Task {
                         for group in state.groups { await state.test(group: group) }
                     }
                 } label: {
-                    Label("Проверить все", systemImage: "bolt")
+                    Label(tr("Проверить все"), systemImage: "bolt")
                 }
                 .disabled(!state.isRunning || state.groups.isEmpty || !state.testingGroups.isEmpty)
             }
@@ -21,9 +21,9 @@ struct ProxiesView: View {
 
             if !state.isRunning {
                 EmptyHint(icon: "point.3.connected.trianglepath.dotted",
-                          text: "Группы и узлы появятся после подключения.")
+                          text: tr("Группы и узлы появятся после подключения."))
             } else if state.groups.isEmpty {
-                EmptyHint(icon: "tray", text: "В профиле нет узлов, а группы selector / urltest отсутствуют.")
+                EmptyHint(icon: "tray", text: tr("В профиле нет узлов, а группы selector / urltest отсутствуют."))
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 14) {
@@ -97,7 +97,7 @@ struct GroupSection: View {
                 Image(systemName: "bolt")
             }
             .buttonStyle(.borderless)
-            .help("Проверить задержку")
+            .help(tr("Проверить задержку"))
         }
     }
 
@@ -155,7 +155,7 @@ struct DelayLabel: View {
 
     private var text: String {
         guard let delay else { return "" }
-        return delay > 0 ? "\(delay) ms" : "таймаут"
+        return delay > 0 ? "\(delay) ms" : tr("таймаут")
     }
 
     private var color: Color {

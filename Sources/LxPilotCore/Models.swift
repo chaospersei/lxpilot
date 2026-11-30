@@ -5,8 +5,8 @@ package enum Engine: String, Codable, CaseIterable, Identifiable {
     package var id: String { rawValue }
     package var title: String {
         switch self {
-        case .lxd: return "Демон lxd — смена конфига без перезапуска"
-        case .classic: return "Классический sing-box run"
+        case .lxd: return tr("Демон lxd — смена конфига без перезапуска")
+        case .classic: return tr("Классический sing-box run")
         }
     }
 }
@@ -16,9 +16,9 @@ package enum AppearanceMode: String, Codable, CaseIterable, Identifiable {
     package var id: String { rawValue }
     package var title: String {
         switch self {
-        case .system: return "Как в системе"
-        case .light: return "Светлая"
-        case .dark: return "Тёмная"
+        case .system: return tr("Как в системе")
+        case .light: return tr("Светлая")
+        case .dark: return tr("Тёмная")
         }
     }
 }
@@ -28,9 +28,9 @@ package enum MenuBarStyle: String, Codable, CaseIterable, Identifiable {
     package var id: String { rawValue }
     package var title: String {
         switch self {
-        case .icon: return "Только значок"
-        case .speed: return "Скорость"
-        case .speedGraph: return "Скорость и графики"
+        case .icon: return tr("Только значок")
+        case .speed: return tr("Скорость")
+        case .speedGraph: return tr("Скорость и графики")
         }
     }
 }
@@ -46,8 +46,8 @@ package enum AppRouteMode: String, Codable, CaseIterable, Identifiable {
     package var id: String { rawValue }
     package var title: String {
         switch self {
-        case .proxy: return "Через прокси"
-        case .direct: return "Напрямую"
+        case .proxy: return tr("Через прокси")
+        case .direct: return tr("Напрямую")
         }
     }
 }
@@ -72,10 +72,10 @@ package enum WiFiAction: String, Codable, CaseIterable, Identifiable {
     package var title: String { title(in: .power) }
     package func title(in mode: WiFiMode) -> String {
         switch (self, mode) {
-        case (.connect, .power): return "Включать VPN"
-        case (.disconnect, .power): return "Отключать VPN"
-        case (.connect, .routing): return "Через VPN"
-        case (.disconnect, .routing): return "Напрямую"
+        case (.connect, .power): return tr("Включать VPN")
+        case (.disconnect, .power): return tr("Отключать VPN")
+        case (.connect, .routing): return tr("Через VPN")
+        case (.disconnect, .routing): return tr("Напрямую")
         }
     }
 }
@@ -86,8 +86,8 @@ package enum WiFiMode: String, Codable, CaseIterable, Identifiable {
     package var id: String { rawValue }
     package var title: String {
         switch self {
-        case .power: return "Отключать VPN"
-        case .routing: return "Переключать маршрутизацию"
+        case .power: return tr("Отключать VPN")
+        case .routing: return tr("Переключать маршрутизацию")
         }
     }
 }
@@ -138,14 +138,14 @@ package enum RouteMatch: String, Codable, CaseIterable, Identifiable {
 
     package var title: String {
         switch self {
-        case .domainSuffix: return "Домен и поддомены"
-        case .domainKeyword: return "Домен содержит"
-        case .domainFull: return "Домен точно"
-        case .domainRegex: return "Домен по regex"
-        case .ipCIDR: return "IP / подсеть"
-        case .ruleSet: return "Набор правил"
-        case .port: return "Порт"
-        case .sniffedProtocol: return "Протокол"
+        case .domainSuffix: return tr("Домен и поддомены")
+        case .domainKeyword: return tr("Домен содержит")
+        case .domainFull: return tr("Домен точно")
+        case .domainRegex: return tr("Домен по regex")
+        case .ipCIDR: return tr("IP / подсеть")
+        case .ruleSet: return tr("Набор правил")
+        case .port: return tr("Порт")
+        case .sniffedProtocol: return tr("Протокол")
         }
     }
 
@@ -183,9 +183,9 @@ package enum RouteTarget: Codable, Equatable, Hashable {
 
     package var title: String {
         switch self {
-        case .proxy: return "Через прокси"
-        case .direct: return "Напрямую"
-        case .block: return "Блокировать"
+        case .proxy: return tr("Через прокси")
+        case .direct: return tr("Напрямую")
+        case .block: return tr("Блокировать")
         case .outbound(let tag): return tag
         }
     }
@@ -226,6 +226,10 @@ package struct RouteScenario: Codable, Identifiable, Equatable {
         self.fallback = fallback
         self.isCommon = isCommon
     }
+
+    /// The common group is named by the app, not by the user, so its name follows the language;
+    /// the stored one is only what an older build wrote.
+    package var displayName: String { isCommon ? tr("Общие правила") : name }
 }
 
 /// A remote rule-set the editor may reference in addition to the ones the profile defines.
@@ -262,7 +266,7 @@ package struct TunExclusions: Codable, Equatable {
 }
 
 package struct RoutingConfig: Codable, Equatable {
-    package var scenarios: [RouteScenario] = [RouteScenario(name: "Общие правила", isCommon: true)]
+    package var scenarios: [RouteScenario] = [RouteScenario(name: "Общие правила", isCommon: true)]   // l10n: fixed (shown through displayName)
     package var ruleSets: [RuleSetSource] = []
     package var tunExclude = TunExclusions()
     /// After an import: the profile rules the editor can express are dropped from the config the core
@@ -278,7 +282,7 @@ package struct RoutingConfig: Codable, Equatable {
         replaceProfileRules = try c.decodeIfPresent(Bool.self, forKey: .replaceProfileRules) ?? false
         tunExclude = try c.decodeIfPresent(TunExclusions.self, forKey: .tunExclude) ?? TunExclusions()
         if !scenarios.contains(where: \.isCommon) {
-            scenarios.insert(RouteScenario(name: "Общие правила", isCommon: true), at: 0)
+            scenarios.insert(RouteScenario(name: "Общие правила", isCommon: true), at: 0)   // l10n: fixed
         }
     }
 }
@@ -327,6 +331,8 @@ package struct AppSettings: Codable, Equatable {
     /// Service mode: quitting the app leaves the core (and the system proxy) running; the next
     /// launch adopts it instead of restarting.
     package var keepVPNOnQuit = false
+    /// Language of the interface; nil follows the system (see `AppLanguage.preferred`).
+    package var language: AppLanguage?
 
     package init() {}
 
@@ -368,6 +374,8 @@ package struct AppSettings: Codable, Equatable {
         serviceFingerprint = try c.decodeIfPresent(String.self, forKey: .serviceFingerprint) ?? d.serviceFingerprint
         servicePassword = try c.decodeIfPresent(String.self, forKey: .servicePassword) ?? d.servicePassword
         keepVPNOnQuit = try c.decodeIfPresent(Bool.self, forKey: .keepVPNOnQuit) ?? d.keepVPNOnQuit
+        // A language this build does not know must not cost the user the rest of the settings.
+        language = (try? c.decodeIfPresent(AppLanguage.self, forKey: .language)) ?? nil
     }
 
     package var servicePaired: Bool { !serviceAddress.isEmpty && !serviceFingerprint.isEmpty }
@@ -423,15 +431,15 @@ package enum Page: String, CaseIterable, Identifiable {
     package var id: String { rawValue }
     package var title: String {
         switch self {
-        case .dashboard: return "Панель"
-        case .proxies: return "Прокси"
-        case .routes: return "Маршруты"
-        case .apps: return "Приложения"
-        case .networks: return "Сети"
-        case .profiles: return "Профили"
-        case .connections: return "Соединения"
-        case .logs: return "Логи"
-        case .tools: return "Инструменты"
+        case .dashboard: return tr("Панель")
+        case .proxies: return tr("Прокси")
+        case .routes: return tr("Маршруты")
+        case .apps: return tr("Приложения")
+        case .networks: return tr("Сети")
+        case .profiles: return tr("Профили")
+        case .connections: return tr("Соединения")
+        case .logs: return tr("Логи")
+        case .tools: return tr("Инструменты")
         }
     }
     package var icon: String {
@@ -498,9 +506,9 @@ package enum PopoverSort: String, Codable, CaseIterable, Identifiable {
     package var id: String { rawValue }
     package var title: String {
         switch self {
-        case .speed: return "По скорости"
-        case .duration: return "По продолжительности"
-        case .volume: return "По объёму"
+        case .speed: return tr("По скорости")
+        case .duration: return tr("По продолжительности")
+        case .volume: return tr("По объёму")
         }
     }
 }
@@ -537,12 +545,14 @@ package struct IPInfo: Decodable {
     package let city: String?
 }
 
-/// Display name of a clash mode: the three built-in ones are translated, a scenario keeps its own name.
+/// Display name of a clash mode: the built-in ones and the app's own direct mode are translated,
+/// a scenario keeps its own name.
 package func modeTitle(_ mode: String) -> String {
     switch mode.lowercased() {
-    case "rule": return "По правилам"
-    case "global": return "Глобально"
-    case "direct": return "Напрямую"
+    case "rule": return tr("По правилам")
+    case "global": return tr("Глобально")
+    case "direct": return tr("Напрямую")
+    case ConfigBuilder.wifiDirectMode.lowercased(): return tr("Напрямую (Wi-Fi)")
     default: return mode
     }
 }

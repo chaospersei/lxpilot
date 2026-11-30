@@ -22,13 +22,13 @@ struct LogsView: View {
     var body: some View {
         let visible = rows
         VStack(alignment: .leading, spacing: 0) {
-            PageHeader("Логи") {
+            PageHeader(tr("Логи")) {
                 headerControls
             }
             .pageHeaderInsets(bottom: 10)
 
             if visible.isEmpty {
-                EmptyHint(icon: "doc.text", text: state.isRunning ? "Записей пока нет." : "Лог ядра появится после подключения.")
+                EmptyHint(icon: "doc.text", text: state.isRunning ? tr("Записей пока нет.") : tr("Лог ядра появится после подключения."))
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -54,28 +54,28 @@ struct LogsView: View {
     @ViewBuilder private var headerControls: some View {
         Picker("", selection: $level) {
             ForEach(levels, id: \.self) { item in
-                Text(item == "all" ? "Все уровни" : item).tag(item)
+                Text(item == "all" ? tr("Все уровни") : item).tag(item)
             }
         }
         .labelsHidden()
         .frame(width: 130)
-        TextField("Поиск", text: $query)
+        TextField(tr("Поиск"), text: $query)
             .textFieldStyle(.roundedBorder)
             .frame(width: 180)
-        Toggle("Следить", isOn: $follow)
+        Toggle(tr("Следить"), isOn: $follow)
             .toggleStyle(.checkbox)
         Button {
             Desktop.open(Paths.lxdLog(root: state.settings.tunEnabled))
         } label: {
             Image(systemName: "doc.text.magnifyingglass")
         }
-        .help("Открыть журнал демона lxd (lxd.log)")
+        .help(tr("Открыть журнал демона lxd (lxd.log)"))
         Button {
             logStore.clear()
         } label: {
             Image(systemName: "trash")
         }
-        .help("Очистить")
+        .help(tr("Очистить"))
     }
 }
 
@@ -84,7 +84,7 @@ struct LogRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(line.time.formatted(date: .omitted, time: .standard))
+            Text(line.time.shown(date: .omitted, time: .standard))
                 .foregroundStyle(.tertiary)
             Text(line.level.uppercased().prefix(4))
                 .foregroundStyle(color)

@@ -89,13 +89,13 @@ extension ConfigBuilder {
             var conditions: [String] = []
             if (rule["type"] as? String) == "logical" {
                 let count = (rule["rules"] as? [Any])?.count ?? 0
-                let op = (rule["mode"] as? String) == "or" ? "ИЛИ" : "И"
-                conditions.append("логическое (\(op)) из \(count) " + plural(count, "условия", "условий", "условий"))
+                let op = (rule["mode"] as? String) == "or" ? tr("ИЛИ") : tr("И")
+                conditions.append(tr("логическое (\(op)) из \(count) \(plural(count, "условия", "условий", "условий"))"))
             }
             for key in rule.keys.sorted() where !meta.contains(key) {
                 let values = stringList(rule[key])
                 if values == ["1"] || values == ["true"] { conditions.append(key) }
-                else if values == ["0"] || values == ["false"] { conditions.append("не " + key) }
+                else if values == ["0"] || values == ["false"] { conditions.append(tr("не \(key)")) }
                 else { conditions.append("\(key): " + values.joined(separator: ", ")) }
             }
 
@@ -111,7 +111,7 @@ extension ConfigBuilder {
 
             return ProfileRule(
                 id: index,
-                conditions: conditions.isEmpty ? "любой трафик" : conditions.joined(separator: " и "),
+                conditions: conditions.isEmpty ? tr("любой трафик") : conditions.joined(separator: tr(" и ")),
                 action: actionText,
                 mode: rule["clash_mode"] as? String,
                 role: serviceActions.contains(action ?? "") ? .service : .route,

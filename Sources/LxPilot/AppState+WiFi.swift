@@ -169,7 +169,7 @@ extension AppState {
         let name = ssid.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return }
         guard !settings.wifiRules.contains(where: { $0.ssid == name }) else {
-            showError("Сеть «\(name)» уже есть в списке.")
+            showError(tr("Сеть «\(name)» уже есть в списке."))
             return
         }
         await setWiFiRules(settings.wifiRules + [WiFiRule(ssid: name, action: action)])

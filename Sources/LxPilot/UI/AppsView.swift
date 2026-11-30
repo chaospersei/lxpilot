@@ -11,12 +11,12 @@ struct AppsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            PageHeader("Приложения") {
+            PageHeader(tr("Приложения")) {
                 AddAppMenu()
             }
             .pageHeaderInsets(bottom: 6)
 
-            Text("Соединения выбранных приложений (включая их вспомогательные процессы) идут по заданному маршруту независимо от правил профиля и режима Global/Direct. Изменения применяются сразу, без перезапуска ядра на движке lxd.")
+            Text(tr("Соединения выбранных приложений (включая их вспомогательные процессы) идут по заданному маршруту независимо от правил профиля и режима Global/Direct. Изменения применяются сразу, без перезапуска ядра на движке lxd."))
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -25,7 +25,7 @@ struct AppsView: View {
 
             if state.settings.appRules.isEmpty {
                 EmptyHint(icon: "app.badge.checkmark",
-                          text: "Добавьте приложение из запущенных или выберите его в Finder, затем задайте для него маршрут: через прокси или напрямую.")
+                          text: tr("Добавьте приложение из запущенных или выберите его в Finder, затем задайте для него маршрут: через прокси или напрямую."))
             } else {
                 ScrollView {
                     LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
@@ -50,12 +50,12 @@ struct AddAppMenu: View {
             Button {
                 Task { await state.chooseApp() }
             } label: {
-                Label("Выбрать в Finder…", systemImage: "folder")
+                Label(tr("Выбрать в Finder…"), systemImage: "folder")
             }
             let running = state.runningAppCandidates
             if !running.isEmpty {
                 Divider()
-                Text("Запущенные")
+                Text(tr("Запущенные"))
                 ForEach(running, id: \.url) { app in
                     Button {
                         Task { await state.addAppRule(url: app.url) }
@@ -69,7 +69,7 @@ struct AddAppMenu: View {
                 }
             }
         } label: {
-            Label("Добавить", systemImage: "plus")
+            Label(tr("Добавить"), systemImage: "plus")
         }
         .menuStyle(.borderedButton)
         .fixedSize()
@@ -143,7 +143,7 @@ struct AppRuleCard: View {
             }
             .buttonStyle(.borderless)
             .foregroundStyle(.secondary)
-            .help("Удалить правило")
+            .help(tr("Удалить правило"))
         }
     }
 }
