@@ -16,6 +16,44 @@ package struct LxdStats {
     package let coreUptimeSeconds: Double
 }
 
+/// `GET /admin/info`: what runs as the daemon.
+package struct LxdInfo: Equatable {
+    package let version: String      // "1.14.8-lx.52"
+    package let pid: Int32
+    package let platform: String     // the release asset of the running binary, "darwin-arm64"
+
+    package init?(_ object: JSON) {
+        guard let pid = (object["pid"] as? NSNumber)?.int32Value else { return nil }
+        self.pid = pid
+        version = object["version"] as? String ?? ""
+        platform = object["platform"] as? String ?? ""
+    }
+}
+
+/// A named command of the daemon (`daemon.json` → `commands`) and its last run, as
+/// `/admin/commands/{name}` reports it. Verified on 1.14.8-lx.52.
+package struct LxdCommand: Equatable {
+    package let name: String
+    package let state: String        // idle | running | done | lost
+    package let exitCode: Int?       // null until a run has finished
+    package let log: String          // the last 64 KiB of the output; absent in the list and in the answer to a start
+
+    package init?(_ object: JSON) {
+        guard let name = object["name"] as? String, let state = object["state"] as? String else { return nil }
+        self.name = name
+        self.state = state.lowercased()
+        exitCode = (object["exit_code"] as? NSNumber)?.intValue
+        log = stripANSI(object["log"] as? String ?? "")
+    }
+
+    package var isRunning: Bool { state == "running" }
+
+    /// What the command printed last: the updater reports its progress there line by line.
+    package var lastLine: String {
+        log.split(whereSeparator: \.isNewline).last.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+    }
+}
+
 package struct LxdClient {
     package let baseURL: URL
     package let secret: String
@@ -121,14 +159,41 @@ package struct LxdClient {
                         coreUptimeSeconds: (object["core_uptime_seconds"] as? NSNumber)?.doubleValue ?? 0)
     }
 
-    /// GET /admin/info → the daemon's pid (the core runs inside it).
-    package func pid() async throws -> Int32 {
+    package func info() async throws -> LxdInfo {
         let (code, data) = try await send("GET", "/admin/info", timeout: 3)
-        guard code == 200, let object = (try? JSONSerialization.jsonObject(with: data)) as? JSON,
-              let pid = (object["pid"] as? NSNumber)?.int32Value else {
+        guard code == 200, let object = (try? JSONSerialization.jsonObject(with: data)) as? JSON, let info = LxdInfo(object) else {
             throw AppError("lxd /admin/info: HTTP \(code)")
         }
-        return pid
+        return info
+    }
+
+    /// The daemon's pid (the core runs inside it).
+    package func pid() async throws -> Int32 {
+        try await info().pid
+    }
+
+    /// GET /admin/commands/{name}: the command with the state and the log of its last run. `nil`
+    /// when the daemon has no such command: the operator did not write it into `daemon.json`, or
+    /// the core is older than the route.
+    package func command(_ name: String) async throws -> LxdCommand? {
+        let (code, data) = try await send("GET", "/admin/commands/\(name)", timeout: 5)
+        if code == 404 { return nil }
+        guard code == 200, let object = (try? JSONSerialization.jsonObject(with: data)) as? JSON, let command = LxdCommand(object) else {
+            throw AppError("lxd /admin/commands/\(name): HTTP \(code)")
+        }
+        return command
+    }
+
+    /// POST /admin/commands/{name}, no body (the daemon refuses any input): 202 with the running
+    /// view. 409 carries the same view: the command already runs, started by us or by another
+    /// client of the service, and is followed like our own.
+    package func startCommand(_ name: String) async throws -> LxdCommand {
+        let (code, data) = try await send("POST", "/admin/commands/\(name)", timeout: 10)
+        guard code == 202 || code == 409, let object = (try? JSONSerialization.jsonObject(with: data)) as? JSON,
+              let command = LxdCommand(object) else {
+            throw AppError("lxd /admin/commands/\(name): HTTP \(code)")
+        }
+        return command
     }
 
     package func start() async throws {

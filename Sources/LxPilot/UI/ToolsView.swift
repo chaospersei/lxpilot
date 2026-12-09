@@ -87,9 +87,10 @@ struct ToolsView: View {
     private var serviceSection: some View {
         Section(tr("Системная служба (TUN без пароля)")) {
             LabeledContent(tr("Служба \(SystemService.label)")) {
-                Text(state.serviceStatus.title)
-                    .foregroundStyle(state.serviceStatus == .running ? Color.green : Color.secondary)
+                Text(state.serviceStatusTitle)
+                    .foregroundStyle(state.serviceStatus == .running || state.serviceAnswers ? Color.green : Color.secondary)
             }
+            if state.settings.servicePaired { serviceCoreRow }
             LabeledContent(tr("Сопряжение")) {
                 Text(state.settings.servicePaired ? tr("есть · \(state.settings.serviceAddress)") : tr("нет"))
                     .font(.system(size: 12, design: .monospaced))
@@ -105,6 +106,8 @@ struct ToolsView: View {
                 Button(state.serviceStatus.isInstalled ? tr("Переустановить службу…") : tr("Установить службу…")) {
                     Task { await state.installService() }
                 }
+                .disabled(state.serviceCoreIsNewer)
+                .help(state.serviceCoreIsNewer ? tr("Ядро службы новее, чем в приложении: переустановка вернула бы старую версию. Сначала скачайте последний релиз ядра.") : "")
                 Button(tr("Сопряжение заново…")) { Task { await state.pairService() } }
                     .disabled(!state.serviceStatus.isInstalled)
                 Button(tr("Удалить службу…")) { Task { await state.uninstallService() } }
@@ -112,7 +115,37 @@ struct ToolsView: View {
                 if state.serviceBusy { ProgressView().controlSize(.small) }
             }
             .disabled(state.serviceBusy || state.isRunning || !state.coreInstalled)
-            Text(tr("С включённым «Оставлять VPN» ядро и системный прокси переживают выход из LxPilot, а при следующем запуске приложение подхватывает работающее ядро без перезапуска. Ядро ставится как LaunchDaemon с правами root (\(SystemService.stateDir)); пароль нужен один раз при установке, сопряжении и обновлении ядра. Приложение ходит к службе по mTLS своим сертификатом (папка service/). Служба общая с singbox-launcher: если она уже установлена, достаточно сопряжения."))
+            Text(tr("С включённым «Оставлять VPN» ядро и системный прокси переживают выход из LxPilot, а при следующем запуске приложение подхватывает работающее ядро без перезапуска. Ядро ставится как LaunchDaemon с правами root (\(SystemService.stateDir)); пароль нужен при установке и сопряжении, а своё ядро служба с версии 1.14.8-lx.52 обновляет без пароля. Приложение ходит к службе по mTLS своим сертификатом (папка service/). Служба общая с singbox-launcher: если она уже установлена, достаточно сопряжения."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    /// What the service runs and the button that has it update itself. Not gated on being
+    /// disconnected like the buttons below: the updater restarts the service and checks that the
+    /// core came back.
+    @ViewBuilder private var serviceCoreRow: some View {
+        LabeledContent(tr("Ядро службы")) {
+            HStack(spacing: 8) {
+                if !state.serviceUpdateLine.isEmpty {
+                    Text(state.serviceUpdateLine)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                if state.serviceBusy { ProgressView().controlSize(.small) }
+                Text(state.serviceCoreVersion.isEmpty ? tr("служба не отвечает") : state.serviceCoreVersion)
+                    .font(.system(size: 12, design: .monospaced))
+                    .foregroundStyle(state.serviceCoreVersion.isEmpty ? .secondary : .primary)
+                    .textSelection(.enabled)
+                Button(tr("Обновить")) { Task { await state.updateServiceCore() } }
+                    .disabled(!state.serviceCanUpdate || state.serviceBusy)
+                    .help(tr("Служба сама скачивает последний релиз ядра, проверяет его и перезапускается; если новое ядро не поднялось, возвращает прежнее. VPN прерывается на время перезапуска."))
+            }
+        }
+        if state.serviceAnswers, !state.serviceCanUpdate {
+            Text(tr("Служба пока не умеет обновлять своё ядро: переустановите её один раз ядром 1.14.8-lx.52 или новее, дальше пароль для обновления не понадобится."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -153,6 +186,11 @@ struct ToolsView: View {
                 // Committed on Return or when focus leaves: every change of the settings is written to disk.
                 CommitField("", list: Bindable(state).settings.bypassDomains)
                     .frame(width: 320)
+            }
+            LabeledContent(tr("Кэш DNS ядра")) {
+                Button(tr("Очистить")) { Task { await state.flushDNSCache() } }
+                    .disabled(!state.isRunning)
+                    .help(tr("Ядро забывает сохранённые ответы DNS; при включённом TUN очищается и системный кэш."))
             }
             Text(tr("Clash API и lxd слушают только 127.0.0.1 и закрыты случайными секретами. Если автоуправление входящими выключено, inbounds берутся из профиля как есть."))
                 .font(.caption)

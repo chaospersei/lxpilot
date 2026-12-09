@@ -40,6 +40,10 @@ extension L10nTable {
         .init("По правилам", en: "Rules", fr: "Règles"),
         .init("Глобально", en: "Global", fr: "Global"),
         .init("Напрямую (Wi-Fi)", en: "Direct (Wi-Fi)", fr: "Direct (Wi-Fi)"),
+        .init("самый быстрый", en: "fastest", fr: "le plus rapide"),
+        .init("до отказа узла", en: "until the node fails", fr: "jusqu'à la panne du nœud"),
+        .init("балансировщик", en: "balancer", fr: "répartiteur"),
+        .init("резерв по порядку", en: "failover in list order", fr: "secours dans l'ordre"),
     ]
 
     /// Errors and descriptions worded by the library: the core's APIs, importing a profile, the

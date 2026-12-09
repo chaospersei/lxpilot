@@ -473,6 +473,28 @@ package struct ProxyGroup: Identifiable, Equatable {
     package var isSelectable: Bool { type.lowercased() == "selector" }
 }
 
+/// How a `urltest` group of the lx core picks its node (`mode`, since 1.14.4-lx.40). The Clash API
+/// reports every such group as `URLTest` with one `now`, whatever the mode.
+package enum GroupMode: Equatable, Sendable {
+    /// The fastest node, switching when another is faster by more than `tolerance`.
+    case fastest
+    /// `fastest` with `tolerance: false`: stays on its node until the node fails.
+    case hold
+    /// Spreads connections over a pool of nodes; `now` is only one of them.
+    case balancer
+    /// The first live node in the order of the list; the nodes below it are not probed.
+    case failover
+
+    package var title: String {
+        switch self {
+        case .fastest: return tr("самый быстрый")
+        case .hold: return tr("до отказа узла")
+        case .balancer: return tr("балансировщик")
+        case .failover: return tr("резерв по порядку")
+        }
+    }
+}
+
 package struct SpeedSample: Identifiable {
     package let id: Int
     package let up: Double

@@ -63,6 +63,8 @@ enum SystemService {
     static let stateDir = "/Library/Application Support/sing-box-lxd/state"
     static let logPath = "/Library/Application Support/sing-box-lxd/lxd.log"
     static let clientName = "LxPilot"
+    /// The named command the installer writes into `daemon.json` since 1.14.8-lx.52.
+    static let updateCommand = "update"
 
     static func status() async -> (ServiceStatus, String) {
         let result = await Shell.run(Paths.coreBinary.path, ["lxd", "--service=status"])

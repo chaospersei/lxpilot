@@ -82,4 +82,20 @@ extension ConfigBuilder {
             return (group["default"] as? String) ?? (group["outbounds"] as? [String])?.first
         }
     }
+
+    /// The mode of every `urltest` group of a config, by tag. `least_test` and `round_robin` are
+    /// the names the core used before 1.14.4-lx.40 and still loads.
+    package static func groupModes(_ config: JSON?) -> [String: GroupMode] {
+        guard let config else { return [:] }
+        var modes: [String: GroupMode] = [:]
+        for outbound in config["outbounds"] as? [JSON] ?? [] {
+            guard (outbound["type"] as? String) == "urltest", let tag = outbound["tag"] as? String else { continue }
+            switch (outbound["mode"] as? String ?? "").lowercased() {
+            case "failover": modes[tag] = .failover
+            case "balancer", "round_robin": modes[tag] = .balancer
+            default: modes[tag] = (outbound["tolerance"] as? Bool) == false ? .hold : .fastest
+            }
+        }
+        return modes
+    }
 }

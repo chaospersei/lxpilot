@@ -25,10 +25,11 @@ struct ProxiesView: View {
             } else if state.groups.isEmpty {
                 EmptyHint(icon: "tray", text: tr("В профиле нет узлов, а группы selector / urltest отсутствуют."))
             } else {
+                let modes = state.groupModes
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 14) {
                         ForEach(state.groups) { group in
-                            GroupSection(group: group, collapsed: $collapsed)
+                            GroupSection(group: group, mode: modes[group.name], collapsed: $collapsed)
                         }
                     }
                     .padding(.horizontal, 20)
@@ -42,6 +43,8 @@ struct ProxiesView: View {
 struct GroupSection: View {
     @Environment(AppState.self) private var state
     let group: ProxyGroup
+    /// Set for a `urltest` group: how it picks its node.
+    let mode: GroupMode?
     @Binding var collapsed: Set<String>
 
     private let columns = [GridItem(.adaptive(minimum: 170), spacing: 10)]
@@ -102,7 +105,7 @@ struct GroupSection: View {
     }
 
     private var subtitle: String {
-        let kind = group.type
+        let kind = mode.map { "\(group.type) · \($0.title)" } ?? group.type
         let current = group.now.isEmpty ? "" : " · \(group.now)"
         return "\(kind) · \(group.all.count)\(current)"
     }

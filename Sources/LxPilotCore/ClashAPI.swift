@@ -212,6 +212,12 @@ package struct ClashAPI {
         try await send("/connections", method: "DELETE")
     }
 
+    /// Drops the DNS answers the core has cached, in memory and in its cache file; with a TUN
+    /// inbound the core flushes the system resolver's cache as well. FakeIP is not touched.
+    package func flushDNSCache() async throws {
+        try await send("/cache/dns/flush", method: "POST")
+    }
+
     /// Long-lived stream of the core's log (one JSON object per line).
     package func logLines(level: String) -> AsyncThrowingStream<ClashLog, Error> {
         AsyncThrowingStream { continuation in

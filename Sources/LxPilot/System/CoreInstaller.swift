@@ -37,7 +37,8 @@ enum CoreInstaller {
         let release = try JSONDecoder().decode(Release.self, from: data)
 
         let marker = "darwin-\(architecture)"
-        guard let asset = release.assets.first(where: { $0.name.contains(marker) && $0.name.hasSuffix(".tar.gz") }),
+        guard let name = CoreAssets.archive(in: release.assets.map(\.name), architecture: architecture),
+              let asset = release.assets.first(where: { $0.name == name }),
               let assetURL = URL(string: asset.browser_download_url) else {
             throw AppError(tr("В релизе \(release.tag_name) нет сборки \(marker)."))
         }
@@ -57,8 +58,9 @@ enum CoreInstaller {
             let sumsText = String(data: sumsData, encoding: .utf8) ?? ""
             let expected = sumsText
                 .components(separatedBy: .newlines)
-                .first(where: { $0.contains(asset.name) })?
-                .split(separator: " ").first
+                .map { $0.split(separator: " ", omittingEmptySubsequences: true) }
+                .first(where: { $0.count == 2 && $0[1].trimmingPrefix("*") == asset.name })?
+                .first
                 .map { String($0).lowercased() }
             let digest = SHA256.hash(data: try Data(contentsOf: archive))
             let actual = digest.map { String(format: "%02x", $0) }.joined()

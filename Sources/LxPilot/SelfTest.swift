@@ -154,6 +154,90 @@ extension AppDelegate {
         }
     }
 
+    /// `LXPILOT_SELFTEST_SERVICE=<invite>` with `LXPILOT_HOME`: the service's self-update as the
+    /// app drives it, against a daemon of the tester's own (TLS, a fresh `lxd client add` invite)
+    /// whose `update` command is a script that restarts that daemon. The script takes the outcome
+    /// to play from the file named in `LXPILOT_SELFTEST_SERVICE_MODE`. Never the system service.
+    func selfTestService(invite text: String) {
+        Task { @MainActor in
+            let state = AppState.shared
+            let environment = ProcessInfo.processInfo.environment
+            @MainActor func log(_ text: String) { NSLog("selftest-service: %@", text) }
+            guard let home = environment["LXPILOT_HOME"], !home.isEmpty, state.coreInstalled,
+                  let invite = ServiceInvite.parse(text), let modeFile = environment["LXPILOT_SELFTEST_SERVICE_MODE"] else {
+                log("refused: needs LXPILOT_HOME with bin/sing-box, an invite and LXPILOT_SELFTEST_SERVICE_MODE")
+                exit(2)
+            }
+            final class Tally { var failures = 0 }
+            let tally = Tally()
+            @MainActor func check(_ what: String, _ ok: Bool, _ detail: String = "") {
+                if !ok { tally.failures += 1 }
+                log("\(ok ? "ok  " : "FAIL") \(what)\(detail.isEmpty ? "" : " — " + detail)")
+            }
+            @MainActor func update(_ mode: String) async -> Notice? {
+                try? mode.write(toFile: modeFile, atomically: true, encoding: .utf8)
+                state.notice = nil
+                await state.updateServiceCore()
+                return state.notice
+            }
+            state.settings.systemProxyEnabled = false
+            state.settings.tunEnabled = false
+            state.settings.keepVPNOnQuit = false
+            state.settings.wifiRules = []
+            state.settings.wifiDefault = nil
+            state.settings.clashPort = 29090
+            state.settings.mixedPort = 27890
+            let config = #"{"outbounds":[{"type":"direct","tag":"direct-out"},{"type":"selector","tag":"proxy","outbounds":["direct-out"]}],"route":{"rules":[{"action":"sniff"}],"final":"proxy"}}"#
+            if state.profiles.isEmpty {
+                do { try await state.addProfile(name: "selftest", url: nil, text: config) } catch { log("profile: \(error.localizedDescription)"); exit(2) }
+            }
+            do { try await state.completePairing(invite) } catch { log("pairing: \(error.localizedDescription)"); exit(2) }
+            await state.refreshServiceStatus()
+            check("the service reports its core and the update command", !state.serviceCoreVersion.isEmpty && state.serviceCanUpdate, state.serviceCoreVersion)
+
+            await state.start()
+            check("core runs in the service", state.isRunning && state.runningSettings?.useSystemService == true, "\(state.coreState)")
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            let pid = try? await state.serviceClient?.info().pid
+
+            var daemon = ""
+            var notice = await update("ok")
+            let newPid = try? await state.serviceClient?.info().pid
+            check("the daemon really restarted", pid != nil && newPid != nil && pid != newPid, "\(pid ?? 0) → \(newPid ?? 0)")
+            check("update with the core running: reported as done", notice?.kind == .info, notice?.text ?? "no notice")
+            check("the core is ours again without a restart of our own", state.isRunning && state.startedAt != nil && !state.serviceBusy, "\(state.coreState)")
+            try? await Task.sleep(nanoseconds: 3_500_000_000)
+            check("monitoring goes on after the update", state.isRunning && !state.groups.isEmpty && state.connectionFault == nil, state.connectionFault ?? "")
+
+            notice = await update("rollback")
+            check("rolled-back update is an error with the updater's words", notice?.kind == .error && notice?.text.contains("rolled back") == true, notice?.text ?? "no notice")
+            check("the core still runs after a rollback", state.isRunning)
+
+            notice = await update("nothing")
+            check("failed update is an error", notice?.kind == .error && notice?.text.contains("download failed") == true, notice?.text ?? "no notice")
+
+            notice = await update("stopcore")
+            daemon = (try? await state.serviceClient?.status())?.state ?? "?"
+            check("a core the update left stopped is started again", state.isRunning && state.activeConfig != nil && daemon == "started", "\(state.coreState), daemon \(daemon)")
+            try? await Task.sleep(nanoseconds: 3_500_000_000)
+            check("and is monitored", state.isRunning && !state.groups.isEmpty)
+
+            await state.stop()
+            notice = await update("ok")
+            daemon = (try? await state.serviceClient?.status())?.state ?? "?"
+            check("update with the core stopped leaves it stopped", state.coreState == .stopped && notice?.kind == .info && daemon == "idle", "\(state.coreState), daemon \(daemon), \(notice?.text ?? "")")
+            // A service installed with `--run` brings its core up on every restart.
+            notice = await update("revive")
+            daemon = (try? await state.serviceClient?.status())?.state ?? "?"
+            check("a core the restart revived is stopped again", state.coreState == .stopped && daemon == "idle", "\(state.coreState), daemon \(daemon)")
+
+            log(tally.failures == 0 ? "ALL PASSED" : "\(tally.failures) FAILED")
+            await state.stop()
+            state.shutdownSync()
+            exit(tally.failures == 0 ? 0 : 1)
+        }
+    }
+
     /// `LXPILOT_SELFTEST_PAGES=<folder>` with `LXPILOT_HOME`: draws every page with the same sample
     /// data into PNG files, for comparing the interface before and after a change that should
     /// not alter it. The pages are drawn in a plain window: the main one's glass does not come
@@ -198,8 +282,14 @@ extension AppDelegate {
             state.live.downSpeed = 1_840_000
             state.live.upTotal = 926_640
             state.live.downTotal = 48_311_100
-            state.groups = [ProxyGroup(name: "proxy", type: "Selector", now: "node-1", all: ["node-1", "node-2"])]
-            state.proxyTypes = ["node-1": "VLESS", "node-2": "Trojan", "proxy": "Selector"]
+            state.groups = [ProxyGroup(name: "proxy", type: "Selector", now: "node-1", all: ["node-1", "node-2"]),
+                            ProxyGroup(name: "reserve", type: "URLTest", now: "node-1", all: ["node-1", "node-2"])]
+            state.proxyTypes = ["node-1": "VLESS", "node-2": "Trojan", "proxy": "Selector", "reserve": "URLTest"]
+            // The mode of a `urltest` group is read from the running config.
+            state.selfTestRunning(config: ["outbounds": [["type": "urltest", "tag": "reserve", "mode": "failover"] as JSON]])
+            // A paired service: the row with its core shows on the Tools page (nothing answers here).
+            state.settings.serviceAddress = "127.0.0.1:1"
+            state.settings.serviceFingerprint = String(repeating: "0", count: 64)
             state.delays = ["node-1": 142, "node-2": 380]
             state.mode = "Rule"
             state.modeList = ["Rule", "Работа"]

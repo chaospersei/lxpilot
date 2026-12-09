@@ -41,6 +41,9 @@ final class AppState {
     var serviceStatus: ServiceStatus = .unknown(-1)
     var serviceStatusText = ""
     var serviceBusy = false
+    var serviceCoreVersion = ""      // what the paired service runs, from /admin/info
+    var serviceCanUpdate = false     // the service has the `update` command (`sing-box lxd update`)
+    var serviceUpdateLine = ""       // the updater's last line of output while it runs
     var installStatus = ""
     /// When the running core came up: the stop button and the popover count from it. For a core
     /// adopted from the system service it is the core's own start, not the app's.
@@ -167,7 +170,7 @@ final class AppState {
         return LxdClient(port: source.lxdPort, secret: source.lxdSecret)
     }
     @ObservationIgnored var cachedIdentity: (password: String, identity: SecIdentity)?
-    private func serviceIdentity(password: String) -> SecIdentity? {
+    func serviceIdentity(password: String) -> SecIdentity? {
         if let cachedIdentity, cachedIdentity.password == password { return cachedIdentity.identity }
         guard let loaded = try? ClientIdentity.load(password: password) else { return nil }
         cachedIdentity = (password, loaded.identity)
@@ -243,7 +246,7 @@ final class AppState {
         #if DEBUG
         // The self-tests drive the app themselves: no auto-connect, no Wi-Fi rules, no proxy cleanup.
         let environment = ProcessInfo.processInfo.environment
-        if environment["LXPILOT_SELFTEST_WINDOW"] == "1" || environment["LXPILOT_SELFTEST_CORE"] == "1"
+        if environment["LXPILOT_SELFTEST_WINDOW"] == "1" || environment["LXPILOT_SELFTEST_CORE"] == "1" || environment["LXPILOT_SELFTEST_SERVICE"] != nil
             || environment["LXPILOT_SELFTEST_PAGES"] != nil { return }
         #endif
         // The path monitor reports once as it starts; with the router known that is not a change.
@@ -339,6 +342,14 @@ final class AppState {
 
     func restart() async {
         await commands.run { await self.performRestart() }
+    }
+
+    /// Queued like the other core commands: nothing may start, stop or reload the core while the
+    /// service swaps its binary and restarts.
+    func updateServiceCore() async {
+        await commands.run {
+            if await self.performServiceUpdate() { await self.performRestart() }
+        }
     }
 
     /// Pushes the current profile + settings to a running core. Asked for in bursts (the routing
@@ -476,6 +487,11 @@ final class AppState {
         refreshProfileSnapshot()
         tunHostIPv6 = nil
     }
+
+    #if DEBUG
+    /// The page snapshots show a "running" look without a core.
+    func selfTestRunning(config: JSON) { activeConfig = config }
+    #endif
 
     // MARK: - Wi-Fi rules as commands
 

@@ -101,6 +101,19 @@ package enum ProxyGroups {
         }
         return Snapshot(groups: groups, types: types, delays: delays)
     }
+
+    /// Delays after a test of one group: the core answers with the members that replied. A member
+    /// it left out did not answer and reads as timed out, except in a `failover` group: that one
+    /// stops at the first live node, so the members below the last one that replied were not
+    /// asked at all and lose their delay instead.
+    package static func delays(_ known: [String: Int], after result: [String: Int], members: [String], mode: GroupMode?) -> [String: Int] {
+        var delays = known
+        let probed = mode == .failover ? (members.lastIndex { result[$0] != nil }).map { $0 + 1 } ?? members.count : members.count
+        for (index, member) in members.enumerated() {
+            delays[member] = index < probed ? (result[member] ?? 0) : nil
+        }
+        return delays
+    }
 }
 
 package enum ResourceSample {

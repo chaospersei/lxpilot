@@ -136,6 +136,13 @@ extension AppState {
 
     /// A poll went unanswered. Returns true when that means the core is gone.
     private func pollFailed() async -> Bool {
+        // Another client of the shared service may be updating its core: the service restarts and
+        // the core is briefly down. Stopping it now would make the updater roll back.
+        if runningSettings?.useSystemService == true,
+           ((try? await lxd?.command(SystemService.updateCommand)) ?? nil)?.isRunning == true {
+            pollFailures = 0
+            return false
+        }
         pollFailures += 1
         // The lxd daemon knows at once whether its core is gone, and why.
         if let lxd, let status = try? await lxd.status(), status.state != "started" {
@@ -248,6 +255,20 @@ extension AppState {
         }
     }
 
+    /// How each `urltest` group of the running config picks its node: the Clash API does not say.
+    var groupModes: [String: GroupMode] { ConfigBuilder.groupModes(activeConfig) }
+
+    /// Forgets the DNS answers the core has cached (with TUN, the system resolver's too).
+    func flushDNSCache() async {
+        guard isRunning else { return }
+        do {
+            try await clash.flushDNSCache()
+            showInfo(tr("Кэш DNS ядра очищен."))
+        } catch {
+            report(error)
+        }
+    }
+
     func test(group: ProxyGroup) async {
         guard isRunning, !testingGroups.contains(group.name) else { return }
         testingGroups.insert(group.name)
@@ -255,12 +276,10 @@ extension AppState {
         let url = settings.testURL
         do {
             let result = try await clash.groupDelay(group.name, url: url)
-            // Verified on 1.14.4-lx.33: a `urltest` group answers `{}` even though it did test its members,
-            // so an empty map must not be read as "everyone failed".
+            // On 1.14.4-lx.33 a `urltest` group answered `{}` even though it did test its members (1.14.8-lx.52
+            // lists them), so an empty map must not be read as "everyone failed".
             guard !result.isEmpty else { throw AppError("empty group delay") }
-            var updated = delays
-            for member in group.all { updated[member] = result[member] ?? 0 }
-            delays = updated
+            delays = ProxyGroups.delays(delays, after: result, members: group.all, mode: groupModes[group.name])
         } catch {
             // Older cores have no /group endpoint and urltest groups return nothing: test members one by one.
             let api = clash
