@@ -196,7 +196,7 @@ struct AddProfileSheet: View {
         TextField(tr("URL подписки: https://…"), text: $url)
             .textFieldStyle(.roundedBorder)
 
-        Text(tr("…или вставьте конфиг sing-box (JSON), конфиг AmneziaWG / WireGuard (.conf), ссылку vpn:// из Amnezia либо ссылки vless:// / trojan:// / ss:// / hysteria2://, по одной в строке. QR-код читается с картинки: из файла, перетаскиванием или из буфера обмена (снимок области экрана — ⌃⇧⌘4)."))
+        Text(tr("…или вставьте конфиг, узел или массив узлов sing-box (JSON), конфиг AmneziaWG / WireGuard (.conf), ссылку vpn:// из Amnezia либо ссылки vless:// / trojan:// / ss:// / hysteria2://, по одной в строке. QR-код читается с картинки: из файла, перетаскиванием или из буфера обмена (снимок области экрана — ⌃⇧⌘4)."))
             .font(.caption)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)

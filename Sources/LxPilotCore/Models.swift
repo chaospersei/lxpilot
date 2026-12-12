@@ -300,6 +300,7 @@ package struct AppSettings: Codable, Equatable {
     package var clashSecret = AppSettings.randomSecret()
     package var lxdPort = 19191
     package var lxdSecret = AppSettings.randomSecret()
+    package var coreChannel: CoreChannel = .stable
     package var tunStack = "mixed"
     package var logLevel = "info"
     package var testURL = "https://www.gstatic.com/generate_204"
@@ -351,6 +352,7 @@ package struct AppSettings: Codable, Equatable {
         clashSecret = try c.decodeIfPresent(String.self, forKey: .clashSecret) ?? d.clashSecret
         lxdPort = try c.decodeIfPresent(Int.self, forKey: .lxdPort) ?? d.lxdPort
         lxdSecret = try c.decodeIfPresent(String.self, forKey: .lxdSecret) ?? d.lxdSecret
+        coreChannel = try c.decodeIfPresent(CoreChannel.self, forKey: .coreChannel) ?? d.coreChannel
         tunStack = try c.decodeIfPresent(String.self, forKey: .tunStack) ?? d.tunStack
         logLevel = try c.decodeIfPresent(String.self, forKey: .logLevel) ?? d.logLevel
         testURL = try c.decodeIfPresent(String.self, forKey: .testURL) ?? d.testURL
@@ -552,6 +554,8 @@ package struct CurrentNode: Equatable {
     package var protocolText: String {
         let names = ["vless": "VLESS", "vmess": "VMess", "trojan": "Trojan", "shadowsocks": "Shadowsocks",
                      "hysteria2": "Hysteria2", "hysteria": "Hysteria", "tuic": "TUIC", "wireguard": "WireGuard",
+                     "openvpn-client": "OpenVPN", "openconnect": "OpenConnect", "trusttunnel": "TrustTunnel",
+                     "masque-client": "MASQUE Client", "masque": "MASQUE", "tailscale": "Tailscale",
                      "ssh": "SSH", "http": "HTTP", "socks": "SOCKS", "direct": "Direct", "anytls": "AnyTLS"]
         var parts = [names[type.lowercased()] ?? type]
         if let transport, !transport.isEmpty { parts.append(transport) }

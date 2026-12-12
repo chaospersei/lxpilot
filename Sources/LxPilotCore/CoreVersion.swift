@@ -35,3 +35,40 @@ package enum CoreAssets {
         names.first { $0.hasPrefix("sing-box-") && $0.hasSuffix("-darwin-\(architecture).tar.gz") }
     }
 }
+
+extension CoreVersion {
+    package var usesNativeTun: Bool { !base.lexicographicallyPrecedes([1, 15]) }
+
+    package var usesDaemonSections: Bool {
+        if base == [1, 14, 8] { return lx >= 53 }
+        return !base.lexicographicallyPrecedes([1, 14, 9])
+    }
+}
+
+package enum CoreChannel: String, Codable, Sendable {
+    case stable, candidate
+}
+
+package struct CoreRelease: Decodable, Sendable {
+    package struct Asset: Decodable, Sendable {
+        package let name: String
+        package let browser_download_url: String
+    }
+
+    package let tag_name: String
+    package let assets: [Asset]
+    let prerelease: Bool
+    let draft: Bool
+
+    package static func candidate(in releases: [Self], architecture: String) -> Self? {
+        releases.compactMap { release -> (CoreVersion, Self)? in
+            let names = release.assets.map(\.name)
+            guard !release.draft, release.prerelease,
+                  release.tag_name.wholeMatch(of: /^v[0-9]+\.[0-9]+\.[0-9]+-lx\.[0-9]+-rc\.[0-9]+$/) != nil,
+                  let version = CoreVersion(release.tag_name),
+                  names.contains("SHA256SUMS"),
+                  CoreAssets.archive(in: names, architecture: architecture) != nil else { return nil }
+            return (version, release)
+        }.max { $0.0 < $1.0 }?.1
+    }
+}

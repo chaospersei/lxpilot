@@ -2,7 +2,12 @@ import Foundation
 
 package enum ConfigBuilder {
     package static let utilityTypes: Set<String> = ["direct", "block", "dns", "selector", "urltest", "chain"]
-    package static let endpointTypes: Set<String> = ["wireguard", "tailscale"]
+    package static let endpointTypes: Set<String> = ["wireguard", "tailscale", "openvpn-client", "openconnect", "masque-client"]
+
+    package static func daemonConfig(settings: AppSettings, version: CoreVersion?) -> JSON {
+        let api: JSON = ["listen": "127.0.0.1:\(settings.lxdPort)", "tls": false, "secret": settings.lxdSecret]
+        return version?.usesDaemonSections == true ? ["api": api] : api
+    }
 
     package static func parseJSON(_ text: String) -> JSON? {
         guard let data = text.data(using: .utf8) else { return nil }
@@ -27,7 +32,7 @@ package enum ConfigBuilder {
     /// Runtime overlay applied on top of the selected profile right before it goes to the core.
     /// `hostIPv6` — whether the Mac itself has working IPv6 (`hostHasGlobalIPv6`); it decides
     /// whether the TUN interface gets an IPv6 address.
-    package static func overlay(_ profile: JSON, settings: AppSettings, hostIPv6: Bool = true) -> JSON {
+    package static func overlay(_ profile: JSON, settings: AppSettings, hostIPv6: Bool = true, version: CoreVersion? = nil) -> JSON {
         var config = profile
         let root = settings.runsAsRoot
 
@@ -82,6 +87,8 @@ package enum ConfigBuilder {
                 "strict_route": true,
                 "stack": settings.tunStack,
             ]
+            // 1.15 selects sing-tun when stack is absent. Only change the managed runtime copy.
+            if version?.usesNativeTun == true { tun.removeValue(forKey: "stack") }
             // An IPv6 address on the TUN makes macOS believe it has IPv6 and send such traffic into
             // the tunnel. The proxy carries it; a direct route cannot when the Mac has no IPv6 of
             // its own: the tunnel accepts the connection, the dial fails with "no route to host",

@@ -37,13 +37,14 @@ final class CoreManager {
 
     // MARK: - Start
 
-    func start(config: Data, settings: AppSettings) async throws {
+    func start(config: Data, settings: AppSettings, version: CoreVersion?) async throws {
         guard binaryExists else { throw AppError(tr("Ядро sing-box-lx не установлено.")) }
         if settings.useSystemService {
             try await startViaService(config: config, settings: settings)
             return
         }
-        try await validateAndStore(config)
+        try await validate(config)
+        try config.write(to: Paths.runConfig, options: .atomic)
 
         let root = settings.tunEnabled
         let clash = ClashAPI(port: settings.clashPort, secret: settings.clashSecret)
@@ -72,7 +73,7 @@ final class CoreManager {
         switch settings.engine {
         case .lxd:
             let stateDir = root ? Paths.lxdRootState : Paths.lxdUserState
-            try writeDaemonJSON(to: stateDir, settings: settings)
+            try writeDaemonJSON(to: stateDir, settings: settings, version: version)
             // --config-force: always boot from our file; --run: bring the core up regardless of the remembered run state.
             arguments = ["lxd", "--state-dir", stateDir.path, "--config-force", Paths.runConfig.path, "--run"]
         case .classic:
@@ -123,8 +124,8 @@ final class CoreManager {
         guard await lxd.isAlive() else {
             throw AppError(tr("Системная служба sing-box-lx не отвечает по \(settings.serviceAddress). Проверьте её состояние в «Инструментах»."))
         }
-        try await validateAndStore(config)
-
+        // A rejected apply must not stop another client's running service.
+        try await lxd.apply(config)
         expectingExit = false
         outputTail = ""
         runningAsRoot = true
@@ -134,7 +135,7 @@ final class CoreManager {
         activeLxd = lxd
 
         do {
-            try await lxd.apply(config)
+            try config.write(to: Paths.runConfig, options: .atomic)
             await ensureStarted(lxd)
             let deadline = Date().addingTimeInterval(30)
             var failure = ""
@@ -185,8 +186,7 @@ final class CoreManager {
         guard let lxd = activeLxd, let clash = activeClash else {
             throw AppError(tr("Горячая замена конфига доступна только с демоном lxd."))
         }
-        try await validateAndStore(config)
-        try await lxd.apply(config)
+        try await applyToDaemon(config, lxd: lxd)
         await ensureStarted(lxd)
         for _ in 0..<25 {
             if await clash.isAlive() { return }
@@ -266,22 +266,25 @@ final class CoreManager {
 
     // MARK: - Pieces
 
-    private func validateAndStore(_ config: Data) async throws {
+    private func applyToDaemon(_ config: Data, lxd: LxdClient) async throws {
+        // A service may accept protocols unknown to the local binary. Its apply validates
+        // the candidate itself. Keep the last accepted snapshot intact on rejection.
+        if !viaService { try await validate(config) }
+        try await lxd.apply(config)
+        try config.write(to: Paths.runConfig, options: .atomic)
+    }
+
+    private func validate(_ config: Data) async throws {
         try config.write(to: Paths.candidateConfig, options: .atomic)
         let result = await Shell.run(Paths.coreBinary.path,
                                      ["check", "-c", Paths.candidateConfig.path, "-D", Paths.runtimeDir.path])
         guard result.ok else {
             throw AppError(tr("Конфиг не прошёл проверку ядром (sing-box check):\n\(result.combined)"))
         }
-        try config.write(to: Paths.runConfig, options: .atomic)
     }
 
-    private func writeDaemonJSON(to stateDir: URL, settings: AppSettings) throws {
-        let daemon: JSON = [
-            "listen": "127.0.0.1:\(settings.lxdPort)",
-            "tls": false,
-            "secret": settings.lxdSecret,
-        ]
+    private func writeDaemonJSON(to stateDir: URL, settings: AppSettings, version: CoreVersion?) throws {
+        let daemon = ConfigBuilder.daemonConfig(settings: settings, version: version)
         let data = try JSONSerialization.data(withJSONObject: daemon, options: [.prettyPrinted])
         let file = stateDir.appendingPathComponent("daemon.json")
         try data.write(to: file, options: .atomic)

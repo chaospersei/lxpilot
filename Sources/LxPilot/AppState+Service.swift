@@ -12,6 +12,20 @@ extension AppState {
         return LxdClient(address: settings.serviceAddress, fingerprint: settings.serviceFingerprint, identity: identity)
     }
 
+    var usesNativeTun: Bool {
+        CoreVersion(settings.useSystemService ? serviceCoreVersion : coreVersion)?.usesNativeTun == true
+    }
+
+    func targetCoreVersion(for snapshot: AppSettings) async -> CoreVersion? {
+        // Another client can upgrade the shared daemon while the app stays open.
+        if snapshot.useSystemService {
+            if let info = try? await serviceClient?.info() { serviceCoreVersion = info.version }
+            return CoreVersion(serviceCoreVersion)
+        }
+        if !isRunning { await refreshVersion() }
+        return CoreVersion(coreVersion)
+    }
+
     func refreshServiceStatus() async {
         if coreInstalled {
             let (status, text) = await SystemService.status()

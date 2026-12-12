@@ -376,8 +376,8 @@ final class AppState {
         coreState = .starting
         let snapshot = settings
         do {
-            let built = try buildConfig(profile: profile, settings: snapshot)
-            try await core.start(config: built.data, settings: snapshot)
+            let built = try await buildConfig(profile: profile, settings: snapshot)
+            try await core.start(config: built.data, settings: snapshot, version: CoreVersion(coreVersion))
             accept(built, settings: snapshot)
             coreState = .running
             startedAt = Date()
@@ -420,7 +420,7 @@ final class AppState {
         if !running.useSystemService { next.tunEnabled = running.tunEnabled }
         if running.hotApply, next.runtimeKey == running.runtimeKey {
             do {
-                let built = try buildConfig(profile: profile, settings: next)
+                let built = try await buildConfig(profile: profile, settings: next)
                 try await core.apply(config: built.data)
                 accept(built, settings: next)
                 delays = [:]
@@ -461,13 +461,14 @@ final class AppState {
         let hostIPv6: Bool
     }
 
-    private func buildConfig(profile: Profile, settings: AppSettings) throws -> BuiltConfig {
+    private func buildConfig(profile: Profile, settings: AppSettings) async throws -> BuiltConfig {
         guard let text = try? String(contentsOf: profile.fileURL, encoding: .utf8),
               let object = ConfigBuilder.parseJSON(text) else {
             throw AppError(tr("Не удалось прочитать профиль «\(profile.name)» — файл отсутствует или содержит некорректный JSON."))
         }
         let hostIPv6 = hostHasGlobalIPv6()
-        let config = ConfigBuilder.overlay(object, settings: settings, hostIPv6: hostIPv6)
+        let version = await targetCoreVersion(for: settings)
+        let config = ConfigBuilder.overlay(object, settings: settings, hostIPv6: hostIPv6, version: version)
         return BuiltConfig(data: try ConfigBuilder.serialize(config), json: config, hostIPv6: hostIPv6)
     }
 

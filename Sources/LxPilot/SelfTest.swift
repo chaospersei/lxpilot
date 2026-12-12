@@ -28,6 +28,9 @@ extension AppDelegate {
             state.settings.tunEnabled = false
             state.settings.useSystemService = false
             state.settings.engine = .lxd
+            // The page snapshot fixture can leave a fictitious remote rule set in the test home.
+            state.settings.routing = RoutingConfig()
+            state.settings.appRules = []
             state.settings.wifiRules = []
             state.settings.wifiDefault = nil
             state.settings.clashPort = 29090

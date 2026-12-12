@@ -44,6 +44,11 @@ struct ToolsView: View {
                     .font(.system(size: 12, design: .monospaced))
                     .textSelection(.enabled)
             }
+            Picker(tr("Канал обновлений ядра приложения"), selection: Bindable(state).settings.coreChannel) {
+                Text(tr("Стабильный")).tag(CoreChannel.stable)
+                Text(tr("Предварительный (RC)")).tag(CoreChannel.candidate)
+            }
+            .disabled(state.installing)
             LabeledContent(tr("Файл")) {
                 HStack(spacing: 8) {
                     if state.installing { ProgressView().controlSize(.small) }
@@ -52,7 +57,7 @@ struct ToolsView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
-                    Button(tr("Скачать последний релиз")) {
+                    Button(state.settings.coreChannel == .stable ? tr("Скачать последний релиз") : tr("Скачать RC")) {
                         Task { await state.installCore() }
                     }
                     .disabled(state.installing)
@@ -163,9 +168,13 @@ struct ToolsView: View {
                     .multilineTextAlignment(.trailing)
             }
             Toggle(tr("Разрешить подключения из локальной сети"), isOn: Bindable(state).settings.allowLAN)
-            Picker(tr("Стек TUN"), selection: Bindable(state).settings.tunStack) {
-                ForEach(["mixed", "system", "gvisor"], id: \.self) { stack in
-                    Text(stack).tag(stack)
+            if state.usesNativeTun {
+                LabeledContent(tr("Стек TUN"), value: tr("Автоматически (sing-tun)"))
+            } else {
+                Picker(tr("Стек TUN"), selection: Bindable(state).settings.tunStack) {
+                    ForEach(["mixed", "system", "gvisor"], id: \.self) { stack in
+                        Text(stack).tag(stack)
+                    }
                 }
             }
             LabeledContent(tr("Порт Clash API")) {

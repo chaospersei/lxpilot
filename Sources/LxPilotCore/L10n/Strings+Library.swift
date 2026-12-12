@@ -61,6 +61,8 @@ extension L10nTable {
         .init("не %@", en: "not %@", fr: "pas %@"),
         .init("любой трафик", en: "any traffic", fr: "tout le trafic"),
         .init(" и ", en: " and ", fr: " et "),
+        .init("Имя узла повторяется или занято шаблоном. Измените поле tag.", en: "Duplicate or reserved node name. Change the tag field.", fr: "Nom de nœud en double ou réservé. Modifiez le champ tag."),
+        .init("Неизвестный тип узла в JSON, позиция %@.", en: "Unknown JSON node type at position %@.", fr: "Type de nœud JSON inconnu à la position %@."),
         .init("Не удалось распознать профиль: ожидается конфиг sing-box (JSON), конфиг AmneziaWG / WireGuard (.conf), ссылка vpn:// из Amnezia или список ссылок vless:// / trojan:// / ss:// / hysteria2://.",
               en: "The profile was not recognised: expected a sing-box config (JSON), an AmneziaWG / WireGuard config (.conf), a vpn:// link from Amnezia, or a list of vless:// / trojan:// / ss:// / hysteria2:// links.",
               fr: "Profil non reconnu : il faut une config sing-box (JSON), une config AmneziaWG / WireGuard (.conf), un lien vpn:// d'Amnezia ou une liste de liens vless:// / trojan:// / ss:// / hysteria2://."),

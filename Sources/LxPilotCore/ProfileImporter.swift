@@ -27,12 +27,16 @@ package enum ProfileImporter {
     /// Accepts a sing-box JSON config, a WireGuard / AmneziaWG `.conf`, an Amnezia `vpn://` link,
     /// or a (possibly base64) list of share links. `name` becomes the tag of a node that has none.
     package static func convert(_ text: String, testURL: String, name: String? = nil) throws -> Converted {
-        if let object = ConfigBuilder.parseJSON(text),
+        let json = try? JSONSerialization.jsonObject(with: Data(text.utf8), options: [.json5Allowed])
+        if let object = json as? JSON,
            object["outbounds"] != nil || object["endpoints"] != nil || object["inbounds"] != nil {
             return Converted(config: try ConfigBuilder.serialize(object), nodeCount: ConfigBuilder.nodeCount(object))
         }
         var nodes: [JSON] = []
-        if AmneziaLink.isLink(text) {
+        if let json {
+            let list = (json as? [JSON]) ?? (json as? JSON).map { [$0] } ?? []
+            nodes = try standaloneNodes(list)
+        } else if AmneziaLink.isLink(text) {
             let export = try AmneziaLink.decode(text)
             nodes = [try WireGuardConf.endpoint(from: export.conf, name: name ?? export.name, fallbackEndpoint: export.endpoint)]
         } else if WireGuardConf.looksLikeConf(text) {
@@ -45,6 +49,31 @@ package enum ProfileImporter {
         }
         let config = ConfigBuilder.template(nodes: nodes, testURL: testURL)
         return Converted(config: try ConfigBuilder.serialize(config), nodeCount: nodes.count)
+    }
+
+    /// A single node or a JSON array from a subscription. Never silently rename an explicit
+    /// tag: another node may refer to it in detour.
+    private static func standaloneNodes(_ list: [JSON]) throws -> [JSON] {
+        let outbounds: Set<String> = ["vless", "trojan", "shadowsocks", "hysteria2", "vmess", "tuic",
+                                      "http", "socks", "ssh", "anytls", "masque", "trusttunnel"]
+        var used = ShareLinks.reservedTags
+        for node in list {
+            if let tag = node["tag"] as? String, !tag.isEmpty, !used.insert(tag).inserted {
+                throw AppError(tr("Имя узла повторяется или занято шаблоном. Измените поле tag."))
+            }
+        }
+        return try list.enumerated().map { index, node in
+            guard let type = node["type"] as? String,
+                  ConfigBuilder.endpointTypes.contains(type) || outbounds.contains(type) else {
+                throw AppError(tr("Неизвестный тип узла в JSON, позиция \(index + 1)."))
+            }
+            if let tag = node["tag"] as? String, !tag.isEmpty { return node }
+            var result = node
+            var number = index + 1
+            while !used.insert("\(type)-\(number)").inserted { number += 1 }
+            result["tag"] = "\(type)-\(number)"
+            return result
+        }
     }
 
     package static func fetch(_ urlString: String) async throws -> (text: String, info: SubscriptionInfo) {

@@ -88,7 +88,7 @@ extension AppState {
         installing = true
         defer { installing = false }
         do {
-            let tag = try await CoreInstaller.installLatest { [weak self] text in self?.installStatus = text }
+            let tag = try await CoreInstaller.installLatest(channel: settings.coreChannel) { [weak self] text in self?.installStatus = text }
             installStatus = tr("Установлено: \(tag)")
             await refreshVersion()
         } catch {

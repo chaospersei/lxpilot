@@ -2,19 +2,9 @@ import Foundation
 import CryptoKit
 import LxPilotCore
 
-/// Downloads the latest stable sing-box-lx release for this Mac and verifies it against SHA256SUMS.
+/// Downloads the selected sing-box-lx release for this Mac and verifies it against SHA256SUMS.
 enum CoreInstaller {
-    static let releasesAPI = "https://api.github.com/repos/Leadaxe/sing-box-lx/releases/latest"
-
-    private struct Release: Decodable {
-        let tag_name: String
-        let assets: [Asset]
-    }
-
-    private struct Asset: Decodable {
-        let name: String
-        let browser_download_url: String
-    }
+    static let releasesAPI = "https://api.github.com/repos/Leadaxe/sing-box-lx/releases"
 
     static var architecture: String {
         #if arch(arm64)
@@ -24,9 +14,10 @@ enum CoreInstaller {
         #endif
     }
 
-    static func installLatest(status: @MainActor @Sendable (String) -> Void) async throws -> String {
+    static func installLatest(channel: CoreChannel, status: @MainActor @Sendable (String) -> Void) async throws -> String {
         await status(tr("Запрос последнего релиза…"))
-        guard let apiURL = URL(string: releasesAPI) else { throw AppError(tr("Некорректный адрес релизов.")) }
+        let path = channel == .stable ? "/latest" : "?per_page=100"
+        guard let apiURL = URL(string: releasesAPI + path) else { throw AppError(tr("Некорректный адрес релизов.")) }
         var request = URLRequest(url: apiURL)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("LxPilot", forHTTPHeaderField: "User-Agent")
@@ -34,7 +25,17 @@ enum CoreInstaller {
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
             throw AppError(tr("GitHub не отдал список релизов (HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0))."))
         }
-        let release = try JSONDecoder().decode(Release.self, from: data)
+        let release: CoreRelease
+        switch channel {
+        case .stable:
+            release = try JSONDecoder().decode(CoreRelease.self, from: data)
+        case .candidate:
+            let releases = try JSONDecoder().decode([CoreRelease].self, from: data)
+            guard let candidate = CoreRelease.candidate(in: releases, architecture: architecture) else {
+                throw AppError(tr("Среди последних 100 релизов нет подходящей сборки RC для этого Mac."))
+            }
+            release = candidate
+        }
 
         let marker = "darwin-\(architecture)"
         guard let name = CoreAssets.archive(in: release.assets.map(\.name), architecture: architecture),
