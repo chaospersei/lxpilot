@@ -264,6 +264,11 @@ extension AppDelegate {
             state.settings.appRules = [AppRule(name: "Safari", path: "/Applications/Safari.app", mode: .direct),
                                        AppRule(name: "curl", path: "/usr/bin/curl", mode: .proxy)]
             state.settings.wifiRules = [WiFiRule(ssid: "Home", action: .disconnect)]
+            #if LXPILOT_PRIVATE
+            state.settings.wifiDefault = .connect
+            state.settings.wifiRules[0].lxWrtHome = true
+            state.wifiUnknown = true
+            #endif
             var routing = RoutingConfig()
             routing.scenarios[0].rules = [RouteRule(match: .domainSuffix, values: ["example.org", "example.net"], target: .direct),
                                           RouteRule(match: .ruleSet, values: ["geoip-ru"], target: .direct),
@@ -318,6 +323,9 @@ extension AppDelegate {
             let size = NSSize(width: 958, height: 720)
             for running in [false, true] {
                 state.coreState = running ? .running : .stopped
+                #if LXPILOT_PRIVATE
+                state.protection = running ? nil : .init(id: "1234567890abcdef", phase: .home, automatic: true)
+                #endif
                 for page in Page.allCases {
                     // Stopped and running differ only where a page shows what the core reports.
                     if running, ![Page.dashboard, .proxies, .connections, .logs].contains(page) { continue }
@@ -340,6 +348,12 @@ extension AppDelegate {
                         let name = "\(page.rawValue)\(running ? "-running" : "").png"
                         try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: folder).appendingPathComponent(name))
                     }
+                    #if LXPILOT_PRIVATE
+                    if page == .routes {
+                        guard let main = MainWindow.window else { exit(1) }
+                        await checkVPNOnlySheet(in: main)
+                    }
+                    #endif
                     window.close()
                 }
             }
@@ -349,7 +363,20 @@ extension AppDelegate {
                 ("rail", NSSize(width: 96, height: 560), AnyView(VStack(spacing: 4) { ForEach(Page.allCases) { RailButton(page: $0) } })),
                 ("popover", NSSize(width: 400, height: 640), AnyView(StatusPopoverView().frame(maxHeight: .infinity, alignment: .top))),
             ]
-            for (name, size, view) in extras {
+            #if LXPILOT_PRIVATE
+            var shots = extras
+            if let policy = try? VPNOnlyPolicy(domains: ["example.org"], addresses: ["192.0.2.10"]) {
+                shots.append(("vpn-import", NSSize(width: 530, height: 410), AnyView(VPNOnlyImportView(local: policy) { _ in })))
+                shots.append(("vpn-home", NSSize(width: 540, height: 430), AnyView(VPNOnlyHomeView(policy: policy))))
+                shots.append(("vpn-only", NSSize(width: 550, height: 555), AnyView(VPNOnlyEditor(policy: policy))))
+            }
+            if let domains = try? VPNOnlyPolicy(domains: ["example.org"]) {
+                shots.append(("vpn-auto", NSSize(width: 575, height: 535), AnyView(VPNOnlyHomeView(policy: domains, starting: true))))
+            }
+            #else
+            let shots = extras
+            #endif
+            for (name, size, view) in shots {
                 let content = view
                     .environment(state)
                     .environment(state.live)
@@ -513,5 +540,90 @@ extension AppDelegate {
             }
         }
     }
+
+    #if LXPILOT_PRIVATE
+    // A snapshot of VPNOnlyEditor alone cannot catch an empty presentation on first click.
+    private func checkVPNOnlySheet(in window: NSWindow) async {
+        func click(_ target: NSWindow, fromRight: CGFloat, fromTop: CGFloat) {
+            let point = NSPoint(x: target.frame.width - fromRight, y: target.frame.height - fromTop)
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                guard let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: target.windowNumber,
+                    context: nil, eventNumber: 0, clickCount: 1, pressure: 1) else { exit(1) }
+                target.sendEvent(event)
+            }
+        }
+        func fields(in view: NSView) -> [String] {
+            if let text = view as? NSTextView { return [text.string] }
+            return view.subviews.flatMap { fields(in: $0) }
+        }
+        guard let policy = AppState.shared.readVPNOnly() else { exit(1) }
+        let expected = [policy.domains, policy.addresses].map { $0.joined(separator: "\n") }.sorted()
+        for attempt in 1...2 {
+            click(window, fromRight: 210, fromTop: 61)
+            try? await Task.sleep(for: .milliseconds(700))
+            guard let sheet = window.attachedSheet, let content = sheet.contentView else {
+                NSLog("selftest-pages: VPN sheet missing")
+                exit(1)
+            }
+            NSLog("selftest-pages: VPN sheet %d %@ fields %d", attempt, NSStringFromSize(sheet.frame.size), fields(in: content).count)
+            guard fields(in: content).sorted() == expected else { exit(1) }
+            if AppState.shared.vpnOnlySession == nil && (attempt == 1 || !policy.isEmpty) {
+                if attempt == 1 {
+                    click(sheet, fromRight: 85, fromTop: 35)
+                } else {
+                    click(sheet, fromRight: 310, fromTop: sheet.frame.height - 34)
+                }
+                try? await Task.sleep(for: .milliseconds(700))
+                guard let form = sheet.attachedSheet, form.frame.width >= 500 else {
+                    NSLog("selftest-pages: VPN access sheet missing")
+                    exit(1)
+                }
+                await checkCoveredForm(window: window, sheet: sheet, form: form)
+                form.cancelOperation(nil)
+                try? await Task.sleep(for: .milliseconds(500))
+                guard window.attachedSheet === sheet, sheet.attachedSheet == nil,
+                      AppState.shared.windowHasSheet, fields(in: content).sorted() == expected else {
+                    NSLog("selftest-pages: VPN editor lost after closing the access form")
+                    exit(1)
+                }
+            }
+            sheet.cancelOperation(nil)
+            try? await Task.sleep(for: .milliseconds(500))
+            guard window.attachedSheet == nil, !AppState.shared.windowHasSheet else {
+                NSLog("selftest-pages: VPN dismissal failed")
+                exit(1)
+            }
+        }
+    }
+
+    private func checkCoveredForm(window: NSWindow, sheet: NSWindow, form: NSWindow) async {
+        func tokenField(in view: NSView) -> NSSecureTextField? {
+            if let field = view as? NSSecureTextField { return field }
+            for child in view.subviews {
+                if let field = tokenField(in: child) { return field }
+            }
+            return nil
+        }
+        var stored = LxWrtAccess()
+        stored.restore()
+        guard stored.error == nil, let content = form.contentView, let field = tokenField(in: content),
+              field.stringValue == stored.token else {
+            NSLog("selftest-pages: unexpected token field state")
+            exit(1)
+        }
+        let marker = "test-only"
+        field.stringValue = marker
+        NotificationCenter.default.post(name: NSControl.textDidChangeNotification, object: field)
+        window.orderOut(nil)
+        try? await Task.sleep(for: .milliseconds(800))
+        let covered = !AppState.shared.windowVisible && AppState.shared.windowHasSheet
+        window.makeKeyAndOrderFront(nil)
+        try? await Task.sleep(for: .milliseconds(800))
+        let retained = window.attachedSheet === sheet && sheet.attachedSheet === form
+        NSLog("selftest-pages: VPN covered %d retained %d", covered, retained)
+        guard covered, retained, tokenField(in: content)?.stringValue == marker else { exit(1) }
+    }
+    #endif
 }
 #endif

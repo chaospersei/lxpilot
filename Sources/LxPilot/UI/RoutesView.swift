@@ -19,6 +19,9 @@ struct RoutesView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             PageHeader(tr("Маршруты")) {
+                #if LXPILOT_PRIVATE
+                VPNOnlyButton()
+                #endif
                 addScenarioButton
             }
             .pageHeaderInsets(bottom: 6)

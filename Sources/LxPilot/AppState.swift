@@ -56,9 +56,9 @@ final class AppState {
     var testingGroups: Set<String> = []
     let live = LiveStats()
     let logStore = LogStore()
-    /// False while the main window is closed, minimised or fully covered: the page content is not
-    /// built at all then, and the poll skips what only the window would show.
+    /// Hidden windows skip foreground polling even when a sheet keeps its presenter alive.
     var windowVisible = true
+    var windowHasSheet = false
     /// The status item popover is open: it needs the connection list and a one-second poll.
     @ObservationIgnored var popoverVisible = false
     var mode = ""
@@ -99,13 +99,15 @@ final class AppState {
     @ObservationIgnored var nextProbe = Date.distantFuture
     @ObservationIgnored private var bootstrapped = false
     private let wifi = WiFiMonitor()
+    func requestNetworkName() { wifi.requestNetworkName() }
     @ObservationIgnored var wifiTask: Task<Void, Never>?
     /// Which network the Mac is on and whether that can be trusted. It decides; this class looks
     /// the name up, keeps the timers and acts on the core. `currentSSID` and `wifiUnknown` are
     /// its published copies for the views.
     @ObservationIgnored var wifiTracker = WiFiTracker() {
         didSet {
-            if wifiTracker.currentSSID != currentSSID { currentSSID = wifiTracker.currentSSID }
+            let name = wifiTracker.unknown ? nil : wifiTracker.currentSSID
+            if name != currentSSID { currentSSID = name }
             if wifiTracker.unknown != wifiUnknown { wifiUnknown = wifiTracker.unknown }
         }
     }
@@ -141,6 +143,12 @@ final class AppState {
     // MARK: - Derived
 
     var accent: Color { settings.accent.color }
+    #if LXPILOT_PRIVATE
+    var vpnOnlyBusy = false
+    var protection: VPNOnlyRoad.Session?
+    @ObservationIgnored var road = VPNOnlyRoad()
+    @ObservationIgnored var roadTask: Task<Void, Never>?
+    #endif
     var isRunning: Bool { coreState == .running }
     var isBusy: Bool { coreState == .starting || coreState == .stopping }
 
@@ -156,85 +164,8 @@ final class AppState {
         guard isRunning, let running = runningSettings else { return false }
         return running.runtimeKey != settings.runtimeKey
     }
-    var clash: ClashAPI {
-        let source = runningSettings ?? settings
-        return ClashAPI(port: source.clashPort, secret: source.clashSecret)
-    }
-    var lxd: LxdClient? {
-        let source = runningSettings ?? settings
-        if source.useSystemService {
-            guard source.servicePaired, let identity = serviceIdentity(password: source.servicePassword) else { return nil }
-            return LxdClient(address: source.serviceAddress, fingerprint: source.serviceFingerprint, identity: identity)
-        }
-        guard source.engine == .lxd else { return nil }
-        return LxdClient(port: source.lxdPort, secret: source.lxdSecret)
-    }
     @ObservationIgnored var cachedIdentity: (password: String, identity: SecIdentity)?
-    func serviceIdentity(password: String) -> SecIdentity? {
-        if let cachedIdentity, cachedIdentity.password == password { return cachedIdentity.identity }
-        guard let loaded = try? ClientIdentity.load(password: password) else { return nil }
-        cachedIdentity = (password, loaded.identity)
-        return loaded.identity
-    }
-
-    var currentNode: CurrentNode? {
-        guard isRunning, let config = activeConfig else { return nil }
-        guard let tag = ConfigBuilder.resolveExit(config, next: { tag in groups.first { $0.name == tag }?.now }) else { return nil }
-        return ConfigBuilder.nodeInfo(config, tag: tag, fallbackType: proxyTypes[tag])
-    }
-
-    /// Stopped: the node the next start would use, from the profile and the current settings
-    /// (groups by their `default`; the core's remembered selection is unknown until it runs).
-    var plannedNode: CurrentNode? {
-        guard !isRunning, let profile = currentProfile else { return nil }
-        let key = "\(profile.id)|\(profile.updatedAt.timeIntervalSince1970)|\(settings.autoSelector)|\(settings.manageInbounds)"
-        if let cached = plannedCache, cached.key == key { return cached.node }
-        var node: CurrentNode?
-        if let stored = storedProfileConfig {
-            let config = ConfigBuilder.overlay(stored, settings: settings)
-            node = ConfigBuilder.plannedExit(config).map { ConfigBuilder.nodeInfo(config, tag: $0) }
-        }
-        plannedCache = (key, node)
-        return node
-    }
-    @ObservationIgnored private var plannedCache: (key: String, node: CurrentNode?)?
-
-    /// Tags whose traffic does not go through a proxy: direct, block and DNS outbounds of the running config.
-    var nonProxyOutboundTags: Set<String> {
-        guard let config = activeConfig else { return [] }
-        let types: Set<String> = ["direct", "block", "dns"]
-        return Set(ConfigBuilder.outboundsAndEndpoints(config)
-            .filter { types.contains(($0["type"] as? String) ?? "") }
-            .compactMap { $0["tag"] as? String })
-    }
-
-    // MARK: - Messages
-
-    func showError(_ text: String) {
-        notice = Notice(text: text, kind: .error)
-    }
-
-    /// Good news needs no click to go away; a longer text stays longer.
-    func showInfo(_ text: String) {
-        let shown = Notice(text: text, kind: .info)
-        notice = shown
-        let seconds = 6 + UInt64(text.count / 20)
-        Task { [weak self] in
-            try? await Task.sleep(nanoseconds: seconds * 1_000_000_000)
-            if self?.notice?.id == shown.id { self?.notice = nil }
-        }
-    }
-
-    /// A cancelled request is somebody changing their mind, not a failure to report.
-    func report(_ error: Error) {
-        if error is CancellationError { return }
-        if (error as? URLError)?.code == .cancelled { return }
-        showError(error.localizedDescription)
-    }
-
-    func dismissNotice() {
-        notice = nil
-    }
+    @ObservationIgnored var plannedCache: (key: String, node: CurrentNode?)?
 
     // MARK: - Launch / quit
 
@@ -252,11 +183,15 @@ final class AppState {
         // The path monitor reports once as it starts; with the router known that is not a change.
         wifiTracker = WiFiTracker(router: WiFiMonitor.routerFingerprint)
         wifi.start { [weak self] in self?.wifiHint() }
+        #if LXPILOT_PRIVATE
+        protection = VPNOnlyService.observation
+        defer { watchProtection() }
+        #endif
         // With rules present the network decides before auto-connect does: a "disconnect" network
         // must not see the VPN come up first. Without rules the lookup runs on the side.
         var rule: WiFiRule?
         let routing = settings.wifiMode == .routing
-        if wifiRulesActive {
+        if wifiRulesActive && !protectionOwnsNetwork {
             let found = await WiFiMonitor.lookup()
             let retry = wifiTracker.launchLookup(found)
             rule = wifiRule(for: found.name)
@@ -277,7 +212,7 @@ final class AppState {
             _ = await Task.detached { SystemProxy.disable() }.value
             UserDefaults.standard.set(false, forKey: AppState.proxyDirtyKey)
         }
-        guard coreInstalled, currentProfile != nil else { return }
+        guard !protectionOwnsNetwork, coreInstalled, currentProfile != nil else { return }
         if let rule {
             if routing { await applyWiFiRouting(mayStart: true) } else { await applyWiFiRule(rule) }
         } else if settings.autoConnect {
@@ -310,7 +245,7 @@ final class AppState {
     func shutdownSync() {
         pollTask?.cancel()
         logTask?.cancel()
-        let keep = isRunning && settings.keepVPNOnQuit && core.viaService
+        let keep = isRunning && settings.keepVPNOnQuit && core.viaService && !protectionOwnsNetwork
         // Nobody watches the network after we quit, and the core remembers its mode across restarts:
         // direct routes must not outlive the app.
         if isRunning, mode == ConfigBuilder.wifiDirectMode { clash.setModeSync(wifiReturnMode) }
@@ -333,16 +268,41 @@ final class AppState {
     }
 
     func start() async {
-        await commands.run { await self.performStart() }
+        await commands.run {
+            await self.performStart()
+            #if LXPILOT_PRIVATE
+            self.recordManualPower(true)
+            #endif
+        }
     }
 
     func stop() async {
-        await commands.run { await self.performStop() }
+        await commands.run {
+            await self.performStop()
+            #if LXPILOT_PRIVATE
+            self.recordManualPower(false)
+            #endif
+        }
     }
 
     func restart() async {
         await commands.run { await self.performRestart() }
     }
+
+    #if LXPILOT_PRIVATE
+    // Sample the controller inside the queue. An earlier command may have waited
+    // for the service long enough for the Mac to return home or the session to end.
+    func followProtection() async {
+        await commands.run {
+            switch self.protectionCommand() {
+            case .none: return
+            case .stop: await self.performStop()
+            case .start: await self.performStart()
+            case .syncRouting: await self.syncWiFiRouting()
+            }
+        }
+    }
+    #endif
 
     /// Queued like the other core commands: nothing may start, stop or reload the core while the
     /// service swaps its binary and restarts.
@@ -359,6 +319,13 @@ final class AppState {
     }
 
     private func performStart() async {
+        #if LXPILOT_PRIVATE
+        let expected = VPNOnlyService.observation
+        if protectionOwnsNetwork && (expected?.road != true || !canStartRoadProfile) {
+            showError(tr("Обычный VPN доступен после перехода в дорожный режим."))
+            return
+        }
+        #endif
         switch coreState {
         case .stopped, .failed: break
         default: return
@@ -377,7 +344,18 @@ final class AppState {
         let snapshot = settings
         do {
             let built = try await buildConfig(profile: profile, settings: snapshot)
+            #if LXPILOT_PRIVATE
+            guard ConfigBuilder.roadOwner(built.json) == expected?.id,
+                  VPNOnlyService.observation == expected else {
+                coreState = .stopped
+                return
+            }
+            #endif
             try await core.start(config: built.data, settings: snapshot, version: CoreVersion(coreVersion))
+            #if LXPILOT_PRIVATE
+            do { try await verifyRoadProfile(built.json) }
+            catch { await core.stop(); throw error }
+            #endif
             accept(built, settings: snapshot)
             coreState = .running
             startedAt = Date()
@@ -385,6 +363,12 @@ final class AppState {
             if snapshot.systemProxyEnabled { await applySystemProxy(true) }
             beginMonitoring()   // the first proxy refresh triggers the IP lookup and the latency probe
         } catch {
+            #if LXPILOT_PRIVATE
+            if expected != nil, VPNOnlyService.observation != expected {
+                coreState = .stopped
+                return
+            }
+            #endif
             coreState = .failed(error.localizedDescription)
             report(error)
         }
@@ -422,6 +406,10 @@ final class AppState {
             do {
                 let built = try await buildConfig(profile: profile, settings: next)
                 try await core.apply(config: built.data)
+                #if LXPILOT_PRIVATE
+                do { try await verifyRoadProfile(built.json) }
+                catch { await performStop(); throw error }
+                #endif
                 accept(built, settings: next)
                 delays = [:]
                 await refreshProxies()
@@ -468,6 +456,12 @@ final class AppState {
         }
         let hostIPv6 = hostHasGlobalIPv6()
         let version = await targetCoreVersion(for: settings)
+        #if LXPILOT_PRIVATE
+        if protectionOwnsNetwork {
+            let config = try await buildRoadProfile(object, settings: settings, hostIPv6: hostIPv6, version: version)
+            return BuiltConfig(data: try ConfigBuilder.serialize(config), json: config, hostIPv6: hostIPv6)
+        }
+        #endif
         let config = ConfigBuilder.overlay(object, settings: settings, hostIPv6: hostIPv6, version: version)
         return BuiltConfig(data: try ConfigBuilder.serialize(config), json: config, hostIPv6: hostIPv6)
     }
@@ -503,6 +497,7 @@ final class AppState {
     }
 
     private func performWiFiRule(_ rule: WiFiRule) async {
+        guard !protectionOwnsNetwork else { return }
         let time = Date().shown(date: .omitted, time: .shortened)
         switch rule.action {
         case .disconnect:
@@ -528,6 +523,7 @@ final class AppState {
     }
 
     private func performWiFiRouting(mayStart: Bool) async {
+        guard !protectionOwnsNetwork else { return }
         let rule = wifiRule(for: currentSSID)
         let time = Date().shown(date: .omitted, time: .shortened)
         if let rule, mayStart, !isRunning {

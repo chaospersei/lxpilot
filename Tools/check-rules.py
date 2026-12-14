@@ -41,6 +41,14 @@ app = sources("Sources/LxPilot/**/*.swift")
 core = sources("Sources/LxPilotCore/**/*.swift")
 everything = app + core
 
+# Connections to LxWrt must use its dedicated read-only HTTPS API, including lab tools.
+router_files = [p for p in everything if "VPNOnly" in p] + [
+    p for p in sources("Tools/Guard*/**/*") if p.endswith((".py", ".sh", ".swift"))
+]
+forbid(r"(?i)\b(?:ssh|scp|sftp|sshpass|paramiko|asyncssh|lxwrt_session)\b|/api/guard\b",
+       router_files, "router access must use the dedicated LxPilot token API")
+forbid(r"/(?:usr/)?(?:local/)?bin/(?:ssh|scp|sftp)\b", everything, "no remote shell commands")
+
 # The library must build without a window and without macOS services (it builds for iOS too).
 forbid(r"^\s*import (SwiftUI|AppKit|CoreWLAN|SystemConfiguration)\b", core, "the library imports Foundation-level frameworks only")
 

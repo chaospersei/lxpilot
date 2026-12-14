@@ -185,8 +185,8 @@ struct RootView: View {
                 .padding(.leading, 10)
                 .padding(.vertical, 10)
             ZStack(alignment: .bottomTrailing) {
-                // A hidden window still re-evaluates its views on every state change; an empty page costs nothing.
-                if state.windowVisible {
+                // Removing a sheet's presenter also dismisses nested forms and loses their drafts.
+                if state.windowVisible || state.windowHasSheet {
                     pageContent
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {

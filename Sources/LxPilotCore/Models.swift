@@ -98,6 +98,8 @@ package struct WiFiRule: Codable, Identifiable, Equatable {
     package var ssid: String
     package var action: WiFiAction = .disconnect
     package var enabled = true
+    /// Optional for settings saved before authenticated home automation existed.
+    package var lxWrtHome: Bool?
 
     package init(id: UUID = UUID(), ssid: String, action: WiFiAction = .disconnect, enabled: Bool = true) {
         self.id = id

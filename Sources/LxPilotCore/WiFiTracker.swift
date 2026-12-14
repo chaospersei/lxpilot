@@ -8,6 +8,10 @@ package enum WiFiLookup: Equatable {
     case none
     case unknown
 
+    package static func visible(_ value: String) -> Bool {
+        !value.isEmpty && !["<redacted>", "<private>"].contains(value.lowercased())
+    }
+
     package var name: String? {
         if case .network(let name) = self { return name }
         return nil
@@ -17,9 +21,10 @@ package enum WiFiLookup: Equatable {
 package enum WiFiRules {
     /// The rule in force for a network: its own, or the default action as a rule. A switched-off
     /// rule counts as absent, so the default covers that network too. No Wi-Fi, no rule.
-    package static func rule(for ssid: String?, rules: [WiFiRule], fallback: WiFiAction?) -> WiFiRule? {
+    package static func rule(for ssid: String?, rules: [WiFiRule], fallback: WiFiAction?,
+                             autoHome: Bool = false) -> WiFiRule? {
         guard let ssid else { return nil }
-        if let own = rules.first(where: { $0.enabled && $0.ssid == ssid }) { return own }
+        if let own = rules.first(where: { $0.enabled && $0.ssid == ssid && (!autoHome || $0.lxWrtHome != true) }) { return own }
         return fallback.map { WiFiRule(ssid: ssid, action: $0) }
     }
 
@@ -92,6 +97,7 @@ package struct WiFiTracker: Equatable {
         guard !sameNetwork else { return .sameNetwork }
         generation += 1
         pending = true
+        unknown = false
         retries = 0
         return .networkMayDiffer
     }
@@ -100,7 +106,9 @@ package struct WiFiTracker: Equatable {
     package mutating func lookupFinished(_ found: WiFiLookup, startedAt: Int, router: String?) -> LookupEffect {
         guard startedAt == generation else { return .stale }
         if found == .unknown {
-            guard pending else { return .keepPrevious }
+            guard pending || currentSSID == nil else { return .keepPrevious }
+            self.router = router
+            pending = true
             unknown = true
             return .retry(afterSeconds: nextRetryDelay())
         }

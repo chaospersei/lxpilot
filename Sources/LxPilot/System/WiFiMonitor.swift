@@ -1,4 +1,5 @@
 import CoreWLAN
+import CoreLocation
 import SystemConfiguration
 import Foundation
 import Network
@@ -7,18 +8,38 @@ import LxPilotCore
 /// Tells which Wi-Fi network the Mac is on and when that may have changed.
 ///
 /// Since macOS 14 `CWInterface.ssid()` answers only to apps with Location Services access, and
-/// `networksetup` / `ipconfig` redact the name. `system_profiler` still reports it without any
-/// permission, so it is the fallback: slow (about 2.5 s), but it runs only when the network changes.
+/// `networksetup` / `ipconfig` redact the name. The slower `system_profiler` fallback can
+/// also return a redacted name. Request access only on an explicit click in Networks.
 ///
 /// Lives on the main actor: `onChange` is called there. The sources of hints do not — CoreWLAN
 /// calls its delegate on a thread of its own, and the link is compared on a utility queue — so
 /// each of them only hops to the main actor and touches nothing else of the monitor.
 @MainActor
-final class WiFiMonitor: NSObject, CWEventDelegate {
+final class WiFiMonitor: NSObject, CWEventDelegate, CLLocationManagerDelegate {
     private let client = CWWiFiClient.shared()
     private let path = NWPathMonitor()
     private var onChange: (() -> Void)?
     private var watchTimer: DispatchSourceTimer?
+    private var location: CLLocationManager?
+
+    func requestNetworkName() {
+        guard Bundle.main.object(forInfoDictionaryKey: "NSLocationUsageDescription") != nil else { return }
+        let manager = location ?? CLLocationManager()
+        location = manager
+        manager.delegate = self
+        switch manager.authorizationStatus {
+        case .notDetermined: manager.requestWhenInUseAuthorization()
+        case .denied, .restricted:
+            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices") {
+                Desktop.open(url)
+            }
+        default: hint()
+        }
+    }
+
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        hint()
+    }
 
     /// What the link watcher saw last; read and written on its queue only.
     private final class LinkMemory: @unchecked Sendable {
@@ -112,11 +133,13 @@ final class WiFiMonitor: NSObject, CWEventDelegate {
     /// The network the Wi-Fi interface is on. A lookup that lands in the middle of a
     /// re-association finds no link or no name, so both are asked again before they are believed.
     nonisolated static func lookup() async -> WiFiLookup {
-        if let ssid = CWWiFiClient.shared().interface()?.ssid(), !ssid.isEmpty { return .network(ssid) }
         let attempts = 3
         for attempt in 0..<attempts {
             if attempt > 0 { try? await Task.sleep(nanoseconds: 1_500_000_000) }
             guard isPoweredOn else { return .none }
+            if let ssid = CWWiFiClient.shared().interface()?.ssid(), WiFiLookup.visible(ssid) {
+                return .network(ssid)
+            }
             guard isAssociated else { continue }
             let result = await Shell.run("/usr/sbin/system_profiler", ["SPAirPortDataType", "-json", "-detailLevel", "basic"])
             if result.ok, let data = result.stdout.data(using: .utf8), let name = parseProfiler(data, interface: interfaceName) {
@@ -132,7 +155,7 @@ final class WiFiMonitor: NSObject, CWEventDelegate {
         let interfaces = sections.flatMap { $0["spairport_airport_interfaces"] as? [[String: Any]] ?? [] }
         func name(_ entry: [String: Any]) -> String? {
             guard let current = entry["spairport_current_network_information"] as? [String: Any],
-                  let name = current["_name"] as? String, !name.isEmpty, name != "<redacted>" else { return nil }
+                  let name = current["_name"] as? String, WiFiLookup.visible(name) else { return nil }
             return name
         }
         if let own = interfaces.first(where: { $0["_name"] as? String == interface }) { return name(own) }

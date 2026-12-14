@@ -131,9 +131,7 @@ struct WiFiModeCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(tr("Что делают правила"))
                     .font(.system(size: 14, weight: .semibold))
-                Text(state.settings.wifiMode == .routing
-                     ? tr("Ядро не останавливается. В сети с действием «Напрямую» всё, включая правила приложений, идёт мимо VPN; прокси-порт продолжает работать.")
-                     : tr("В сети с действием «Отключать VPN» ядро останавливается, с действием «Включать VPN» — запускается."))
+                Text(explanation)
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -152,6 +150,19 @@ struct WiFiModeCard: View {
         }
         .card(padding: 14)
     }
+
+    private var explanation: String {
+        #if LXPILOT_PRIVATE
+        if state.protection != nil {
+            return state.settings.wifiMode == .routing
+                ? tr("В режиме «Напрямую» выбранные цели остаются под защитой. Остальной трафик идёт напрямую.")
+                : tr("Правила управляют VPN по профилю. Защита выбранных целей работает отдельно.")
+        }
+        #endif
+        return state.settings.wifiMode == .routing
+            ? tr("Ядро не останавливается. В сети с действием «Напрямую» всё, включая правила приложений, идёт мимо VPN; прокси-порт продолжает работать.")
+            : tr("В сети с действием «Отключать VPN» ядро останавливается, с действием «Включать VPN» — запускается.")
+    }
 }
 
 /// Which network the Mac is on now, what its rule says, and what a rule did last.
@@ -166,13 +177,17 @@ struct CurrentNetworkCard: View {
                 .foregroundStyle(state.currentSSID == nil || state.wifiUnknown ? Color.secondary : state.accent)
                 .frame(width: 30)
             VStack(alignment: .leading, spacing: 4) {
-                Text(state.wifiUnknown ? tr("Сеть определяется…") : (state.currentSSID ?? tr("Wi-Fi не подключён")))
+                Text(state.wifiUnknown ? tr("Имя Wi-Fi недоступно") : (state.currentSSID ?? tr("Wi-Fi не подключён")))
                     .font(.system(size: 14, weight: .semibold))
                     .lineLimit(1)
-                Text(ruleText)
+                Text(networkStatus)
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
-                if let note = state.wifiNote {
+                if state.wifiUnknown {
+                    Button(tr("Разрешить доступ к имени Wi-Fi")) { state.requestNetworkName() }
+                        .controlSize(.small)
+                }
+                if let note = state.wifiNote, !state.protectionOwnsNetwork, !state.wifiUnknown {
                     Text(note)
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
@@ -196,7 +211,16 @@ struct CurrentNetworkCard: View {
         .card(padding: 14)
     }
 
-    private var ruleText: String {
+    private var networkStatus: String {
+        #if LXPILOT_PRIVATE
+        if let protection = state.protection {
+            switch protection.phase {
+            case .home: return tr("Защита через LxWrt")
+            case .active where state.roadOwner == nil: return tr("Защита через LxPilot")
+            default: return state.vpnOnlyStatus
+            }
+        }
+        #endif
         let routing = state.settings.wifiMode == .routing
         if state.wifiUnknown {
             return routing ? tr("Wi-Fi подключён, но имя сети получить не удалось. Попытки продолжаются; до тех пор маршруты обычные.")
@@ -256,7 +280,7 @@ struct WiFiRuleCard: View {
     let rule: WiFiRule
 
     var body: some View {
-        let current = rule.ssid == state.currentSSID
+        let current = matchesCurrentNetwork
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 10) {
                 Image(systemName: "wifi")
@@ -277,9 +301,30 @@ struct WiFiRuleCard: View {
             }
 
             actionRow
+            #if LXPILOT_PRIVATE
+            Toggle(tr("Дом LxWrt"), isOn: Binding(
+                get: { rule.lxWrtHome == true },
+                set: { value in
+                    var updated = rule
+                    updated.lxWrtHome = value ? true : nil
+                    Task { await state.updateWiFiRule(updated) }
+                }))
+                .toggleStyle(.checkbox)
+                .controlSize(.small)
+                .help(tr("При автопереходе дом подтверждает LxWrt. Для другого Wi-Fi с таким же именем действует настройка «Остальные сети»."))
+            #endif
         }
         .card(selected: rule.enabled && current, padding: 14)
         .opacity(rule.enabled ? 1 : 0.7)
+    }
+
+    private var matchesCurrentNetwork: Bool {
+        #if LXPILOT_PRIVATE
+        if rule.lxWrtHome == true, state.protection?.automatic == true {
+            return state.protection?.phase == .home && rule.ssid == state.currentSSID
+        }
+        #endif
+        return rule.ssid == state.currentSSID
     }
 
     @ViewBuilder private var enabledToggle: some View {

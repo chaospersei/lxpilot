@@ -13,7 +13,7 @@ NAME="LxPilot-$VERSION"
 
 rm -rf "$DIST"
 mkdir -p "$DIST"
-ARCH=arm64 VERSION="$VERSION" BUILD="$BUILD" OUT="$DIST/app" ./build-app.sh
+LXPILOT_PRIVATE=0 ARCH=arm64 VERSION="$VERSION" BUILD="$BUILD" OUT="$DIST/app" ./build-app.sh
 
 APP="$DIST/app/LxPilot.app"
 echo "== архитектура"

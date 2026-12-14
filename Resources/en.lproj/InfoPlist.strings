@@ -1,0 +1,2 @@
+"NSLocationUsageDescription" = "LxPilot needs permission to read the Wi-Fi network name for VPN rules. It does not request coordinates.";
+"NSLocationWhenInUseUsageDescription" = "LxPilot needs permission to read the Wi-Fi network name for VPN rules. It does not request coordinates.";

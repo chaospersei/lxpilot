@@ -6,10 +6,24 @@ import LxPilotCore
 extension AppState {
     // MARK: - Wi-Fi rules
 
+    var protectionOwnsNetwork: Bool {
+        #if LXPILOT_PRIVATE
+        vpnOnlyBusy || VPNOnlyService.exists || roadOwner != nil
+        #else
+        false
+        #endif
+    }
+
     /// The rule in force for a network: its own, or the default action as a rule. A switched-off
     /// rule counts as absent, so the default covers that network too. No Wi-Fi, no rule.
     func wifiRule(for ssid: String?) -> WiFiRule? {
-        WiFiRules.rule(for: ssid, rules: settings.wifiRules, fallback: settings.wifiDefault)
+        #if LXPILOT_PRIVATE
+        let autoHome = protection?.automatic == true
+        #else
+        let autoHome = false
+        #endif
+        return WiFiRules.rule(for: ssid, rules: settings.wifiRules,
+                              fallback: settings.wifiDefault, autoHome: autoHome)
     }
 
     func hasOwnWiFiRule(_ ssid: String?) -> Bool {

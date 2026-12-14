@@ -31,6 +31,16 @@ import Testing
 
 /// Scenarios are the bugs this logic went through; each failed in the app before it was fixed.
 @Suite struct WiFiTrackerTests {
+    @Test func redactedWithoutAnInitialHint() {
+        var tracker = WiFiTracker(router: Self.routerA)
+        #expect(!WiFiLookup.visible("<redacted>"))
+        #expect(!WiFiLookup.visible("<private>"))
+        #expect(WiFiLookup.visible("Home"))
+        #expect(tracker.lookupFinished(.unknown, startedAt: 0, router: Self.routerA) == .retry(afterSeconds: 5))
+        #expect(tracker.unknown && tracker.pending)
+        #expect(tracker.lookupFinished(.network("Home"), startedAt: 0, router: Self.routerA) == .apply(ssid: "Home", changed: true))
+    }
+
     static let routerA = "IPv4.Router=192.168.1.1;IPv4.RouterHardwareAddress=aa:aa:aa:aa:aa:aa"
     static let routerB = "IPv4.Router=192.168.1.1;IPv4.RouterHardwareAddress=bb:bb:bb:bb:bb:bb"
 

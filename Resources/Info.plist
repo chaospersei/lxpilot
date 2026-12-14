@@ -32,6 +32,10 @@
     <true/>
     <key>LSUIElement</key>
     <true/>
+    <key>NSLocationUsageDescription</key>
+    <string>LxPilot needs permission to read the Wi-Fi network name for VPN rules. It does not request coordinates.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>LxPilot needs permission to read the Wi-Fi network name for VPN rules. It does not request coordinates.</string>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.utilities</string>
 </dict>

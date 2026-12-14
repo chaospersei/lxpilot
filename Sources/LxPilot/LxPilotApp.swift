@@ -32,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let names: [Notification.Name] = [
             NSWindow.didChangeOcclusionStateNotification, NSWindow.didMiniaturizeNotification,
             NSWindow.didDeminiaturizeNotification, NSWindow.willCloseNotification, NSWindow.didBecomeKeyNotification,
+            NSWindow.willBeginSheetNotification, NSWindow.didEndSheetNotification,
         ]
         for name in names {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
@@ -69,7 +70,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let visible = NSApp.windows.contains { window in
             window.canBecomeMain && window.isVisible && !window.isMiniaturized && window.occlusionState.contains(.visible)
         }
-        AppState.shared.setWindowVisible(visible)
+        let state = AppState.shared
+        let hasSheet = MainWindow.window?.attachedSheet != nil
+        if state.windowHasSheet != hasSheet { state.windowHasSheet = hasSheet }
+        state.setWindowVisible(visible)
     }
 
     func applicationWillTerminate(_ notification: Notification) {
